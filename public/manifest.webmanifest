@@ -1,0 +1,19 @@
+{
+  "name": "UPCOS – UP Outsource Seva Nigam",
+  "short_name": "UPCOS",
+  "description": "उत्तर प्रदेश आउटसोर्स एवं संविदा कर्मचारियों के लिए ताज़ा समाचार, सेवायोजन भर्ती, शासनादेश (Shasanadesh) और मानदेय अपडेट पोर्टल।",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1e3a8a",
+  "lang": "hi-IN",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

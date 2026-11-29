@@ -14,6 +14,8 @@ const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
 const BASE_HTML = path.join(DIST_DIR, 'index.html');
 const DB_PATH = path.resolve(process.cwd(), 'data', 'db.json');
 const DOMAIN = 'https://upcos.netlify.app';
+const SITE_NAME = 'UPCOS – UP Outsource Seva Nigam';
+const SITE_SHORT_NAME = 'UPCOS';
 
 if (!fs.existsSync(BASE_HTML)) {
   console.log('Skipping prerender: dist/index.html does not exist yet.');
@@ -134,17 +136,15 @@ const SITE_HEADER = `
     <div style="max-width:1100px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
       <a href="/" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:#0f172a;font-weight:800;">
         <img src="/logo.png" alt="UPCOS – UP Outsource Seva Nigam Official Logo" width="48" height="48" style="border-radius:9999px;object-fit:cover;" />
-        <span>UP Outsource Seva Nigam (UPCOS) — News &amp; Information</span>
+        <span>UPCOS – उत्तर प्रदेश आउटसोर्स सेवा समाचार</span>
       </a>
       <nav aria-label="Primary Navigation" style="display:flex;flex-wrap:wrap;gap:12px;font-size:0.9rem;font-weight:600;">
-        <a href="/">मुख्य पृष्ठ (Home)</a>
-        <a href="/news">ताज़ा खबरें (News)</a>
-        <a href="/shasanadesh">शासनादेश (Gov Orders)</a>
-        <a href="/departments">विभाग (Departments)</a>
-        <a href="/employee-hub">कर्मचारी हब (Employee Hub)</a>
-        <a href="/employee-community">कर्मचारी संवाद (Community)</a>
-        <a href="/about-us">हमारे बारे में (About Us)</a>
-        <a href="/contact-us">संपर्क करें (Contact)</a>
+        <a href="/news">नवीन सूचनाएं</a>
+        <a href="/shasanadesh">शासनादेश</a>
+        <a href="/departments">विभाग</a>
+        <a href="/employee-hub">कर्मचारी केंद्र</a>
+        <a href="/employee-community">कर्मचारी संवाद</a>
+        <a href="/contact-us">संपर्क करें</a>
       </nav>
     </div>
   </header>
@@ -170,7 +170,7 @@ const NAV_LINKS = `
 const SITE_FOOTER = `
   <footer role="contentinfo" style="background:#0f172a;color:#cbd5e1;padding:2rem 1rem;margin-top:2rem;border-top:1px solid #1e293b;font-family:sans-serif;font-size:0.9rem;line-height:1.7;">
     <div style="max-width:1100px;margin:0 auto;">
-      <p><strong>UP Outsource Seva Nigam News &amp; Information (UPCOS)</strong> — उत्तर प्रदेश आउटसोर्स एवं संविदा कर्मचारियों के लिए स्वतंत्र समाचार, शासनादेश एवं सेवा सूचना मंच।</p>
+      <p><strong>UPCOS – UP Outsource Seva Nigam</strong> — उत्तर प्रदेश आउटसोर्स एवं संविदा कर्मचारियों के लिए स्वतंत्र समाचार, शासनादेश एवं सेवा सूचना मंच।</p>
       <p>
         <strong>सोशल मीडिया पर जुड़ें (Follow Us):</strong>
         <a href="https://www.facebook.com/people/UP-outsource-Seva-Nigam-News-and-Information/61580301641301/" target="_blank" rel="noopener noreferrer me" style="color:#93c5fd;">Facebook</a> |
@@ -195,7 +195,7 @@ const SITE_FOOTER = `
         <a href="/sitemap" style="color:#fde68a;">Sitemap</a>
       </p>
       <p>संपर्क ईमेल: <a href="mailto:contact@uposn.in" style="color:#93c5fd;">contact@uposn.in</a> | स्थान: लखनऊ, उत्तर प्रदेश</p>
-      <p>© 2026 UP Outsource Seva Nigam News &amp; Information. All Rights Reserved. यह उत्तर प्रदेश सरकार की आधिकारिक वेबसाइट नहीं है।</p>
+      <p>© 2026 UPCOS – UP Outsource Seva Nigam. All Rights Reserved. यह उत्तर प्रदेश सरकार की आधिकारिक वेबसाइट नहीं है।</p>
     </div>
   </footer>
 `;
@@ -213,15 +213,26 @@ const makeBreadcrumbList = (crumbs) => ({
 const homeBodySnippet = `
   ${SITE_HEADER}
   <main style="max-width:960px;margin:2rem auto;padding:1.5rem;font-family:sans-serif;line-height:1.7;">
-    <h1>UPCOS – उत्तर प्रदेश आउटसोर्स सेवा एवं कर्मचारी सूचना पोर्टल</h1>
+    <h1>उत्तर प्रदेश आउटसोर्स सेवा निगम समाचार (UPCOS) – शासनादेश एवं भर्ती पोर्टल</h1>
+    <p><strong>उत्तर प्रदेश आउटसोर्स सेवा निगम समाचार (UPCOS)</strong> पोर्टल पर आपका स्वागत है। यह उत्तर प्रदेश के सरकारी विभागों एवं निगमों में कार्यरत आउटसोर्स व संविदा कर्मचारियों के लिए शासनादेश, सेवायोजन भर्ती, मानदेय अपडेट और ईपीएफ-ईएसआई जानकारी का स्वतंत्र मंच है।</p>
     <p style="font-size:0.9rem;color:#475569;">
       प्रकाशक: <strong>UPCOS Editorial Team</strong> |
       अद्यतन तिथि: <time datetime="${escapeHtmlAttr(latestDate)}T09:30:00+05:30">${escapeHtmlText(latestDate)}</time>
     </p>
+    <section aria-label="प्रमुख पोर्टल अनुभाग (Portal Directory)">
+      <h2>प्रमुख अनुभाग एवं सेवाएं</h2>
+      <ul>
+        <li><a href="/shasanadesh"><strong>शासनादेश</strong></a> — उत्तर प्रदेश शासन के कार्मिक, वित्त एवं सचिवालय विभाग द्वारा जारी आउटसोर्सिंग संबंधी आधिकारिक शासनादेश व परिपत्र।</li>
+        <li><a href="/news"><strong>नवीन सूचनाएं एवं ताज़ा खबरें</strong></a> — प्रदेश के सरकारी विभागों में आउटसोर्स मानदेय बढ़ोतरी, सेवायोजन भर्ती और महत्वपूर्ण आदेशों के ताज़ा अपडेट।</li>
+        <li><a href="/departments"><strong>विभागवार सूचना</strong></a> — स्वास्थ्य, शिक्षा, पंचायती राज, समाज कल्याण, ऊर्जा व नगर निकाय सहित सभी प्रमुख विभागों की आउटसोर्सिंग जानकारी।</li>
+        <li><a href="/employee-hub"><strong>कर्मचारी केंद्र एवं पूछताछ</strong></a> — वेतन श्रेणियां, ईपीएफ-ईएसआई वेतन कैलकुलेटर, अवकाश नियम और अक्सर पूछे जाने वाले प्रश्नों (FAQ) के उत्तर।</li>
+        <li><a href="/employee-community"><strong>कर्मचारी संवाद व लॉगिन</strong></a> — 75 जनपदों के आउटसोर्स कर्मचारियों के लिए लॉगिन, प्रोफाइल एवं आपसी संवाद व समस्या साझा मंच।</li>
+        <li><a href="/contact-us"><strong>हमसे संपर्क करें</strong></a> — संपादकीय टीम से संपर्क करें, शासनादेश सत्यापन अनुरोध भेजें या अपनी समस्या व सुझाव साझा करें।</li>
+      </ul>
+    </section>
     <figure style="margin:1rem 0;">
-      <img src="/og-banner.jpg" alt="UPCOS – उत्तर प्रदेश आउटसोर्स सेवा एवं कर्मचारी सूचना पोर्टल मुख्य बैनर" width="1376" height="768" style="max-width:100%;height:auto;border-radius:12px;" />
+      <img src="/og-banner.jpg" alt="UPCOS – उत्तर प्रदेश आउटसोर्स सेवा निगम समाचार एवं कर्मचारी पोर्टल मुख्य बैनर" width="1376" height="768" style="max-width:100%;height:auto;border-radius:12px;" />
     </figure>
-    <p><strong>UP Outsource Seva Nigam News &amp; Information</strong> उत्तर प्रदेश के सरकारी विभागों एवं निगमों में कार्यरत आउटसोर्सिंग एवं संविदा कर्मचारियों के लिए समर्पित एक स्वतंत्र समाचार एवं सूचना मंच है।</p>
     <section>
       <h2>नवीनतम समाचार एवं भर्ती अपडेट</h2>
       <ul>
@@ -287,7 +298,7 @@ const staticRoutes = [
     description:
       'उत्तर प्रदेश आउटसोर्सिंग एवं संविदा कर्मचारियों से जुड़े नवीनतम समाचार, मानदेय वृद्धि एवं सेवायोजन भर्ती सूचनाएं।',
     changefreq: 'daily',
-    priority: '0.9',
+    priority: '0.95',
     lastmod: latestDate,
     schema: {
       '@context': 'https://schema.org',
@@ -299,8 +310,8 @@ const staticRoutes = [
           inLanguage: 'hi-IN'
         },
         makeBreadcrumbList([
-          { name: 'Home', url: `${DOMAIN}/` },
-          { name: 'News', url: `${DOMAIN}/news` }
+          { name: SITE_SHORT_NAME, url: `${DOMAIN}/` },
+          { name: 'ताज़ा खबरें (News)', url: `${DOMAIN}/news` }
         ])
       ]
     },
@@ -326,7 +337,7 @@ const staticRoutes = [
     description:
       'उत्तर प्रदेश शासन के कार्मिक, वित्त एवं अन्य विभागों द्वारा जारी आउटसोर्सिंग संबंधी आधिकारिक शासनादेश।',
     changefreq: 'daily',
-    priority: '0.9',
+    priority: '0.95',
     lastmod: ordersList[0]?.date || latestDate,
     schema: {
       '@context': 'https://schema.org',
@@ -338,8 +349,8 @@ const staticRoutes = [
           inLanguage: 'hi-IN'
         },
         makeBreadcrumbList([
-          { name: 'Home', url: `${DOMAIN}/` },
-          { name: 'Shasanadesh', url: `${DOMAIN}/shasanadesh` }
+          { name: SITE_SHORT_NAME, url: `${DOMAIN}/` },
+          { name: 'शासनादेश (Shasanadesh)', url: `${DOMAIN}/shasanadesh` }
         ])
       ]
     },
@@ -365,7 +376,7 @@ const staticRoutes = [
     description:
       'स्वास्थ्य, शिक्षा, पंचायती राज, ऊर्जा समेत उ.प्र. के सभी प्रमुख सरकारी विभागों के आउटसोर्स कर्मचारी आदेश।',
     changefreq: 'weekly',
-    priority: '0.85',
+    priority: '0.95',
     lastmod: latestDate,
     schema: {
       '@context': 'https://schema.org',
@@ -377,8 +388,8 @@ const staticRoutes = [
           inLanguage: 'hi-IN'
         },
         makeBreadcrumbList([
-          { name: 'Home', url: `${DOMAIN}/` },
-          { name: 'Departments', url: `${DOMAIN}/departments` }
+          { name: SITE_SHORT_NAME, url: `${DOMAIN}/` },
+          { name: 'विभाग (Departments)', url: `${DOMAIN}/departments` }
         ])
       ]
     },
@@ -404,7 +415,7 @@ const staticRoutes = [
     description:
       'वेतन श्रेणियां, ईपीएफ-ईएसआई कैलकुलेटर, अवकाश नियम और कर्मचारी अधिकार संबंधी विस्तृत जानकारी।',
     changefreq: 'weekly',
-    priority: '0.85',
+    priority: '0.95',
     lastmod: latestDate,
     schema: {
       '@context': 'https://schema.org',
@@ -418,8 +429,8 @@ const staticRoutes = [
           }))
         },
         makeBreadcrumbList([
-          { name: 'Home', url: `${DOMAIN}/` },
-          { name: 'Employee Hub', url: `${DOMAIN}/employee-hub` }
+          { name: SITE_SHORT_NAME, url: `${DOMAIN}/` },
+          { name: 'कर्मचारी हब (Employee Hub)', url: `${DOMAIN}/employee-hub` }
         ])
       ]
     },
@@ -442,13 +453,13 @@ const staticRoutes = [
     description:
       'उत्तर प्रदेश के 75 जनपदों के आउटसोर्स कर्मचारियों का स्वतंत्र संवाद, समस्या साझा एवं सहायता मंच।',
     changefreq: 'daily',
-    priority: '0.8',
+    priority: '0.90',
     lastmod: latestDate,
     schema: {
       '@context': 'https://schema.org',
       ...makeBreadcrumbList([
-        { name: 'Home', url: `${DOMAIN}/` },
-        { name: 'Employee Community', url: `${DOMAIN}/employee-community` }
+        { name: SITE_SHORT_NAME, url: `${DOMAIN}/` },
+        { name: 'कर्मचारी संवाद (Community)', url: `${DOMAIN}/employee-community` }
       ])
     },
     bodySnippet: `
@@ -465,15 +476,15 @@ const staticRoutes = [
     description:
       'UPCOS का परिचय, उद्देश्य, स्वतंत्र पहचान और उत्तर प्रदेश आउटसोर्सिंग कर्मचारियों के सशक्तिकरण का मिशन।',
     changefreq: 'monthly',
-    priority: '0.8',
+    priority: '0.85',
     lastmod: '2026-11-08',
     schema: {
       '@context': 'https://schema.org',
       '@graph': [
         { '@type': 'AboutPage', name: 'About UPCOS', url: `${DOMAIN}/about-us`, inLanguage: 'hi-IN' },
         makeBreadcrumbList([
-          { name: 'Home', url: `${DOMAIN}/` },
-          { name: 'About Us', url: `${DOMAIN}/about-us` }
+          { name: SITE_SHORT_NAME, url: `${DOMAIN}/` },
+          { name: 'हमारे बारे में (About Us)', url: `${DOMAIN}/about-us` }
         ])
       ]
     },
@@ -492,15 +503,15 @@ const staticRoutes = [
     description:
       'संपादकीय टीम से संपर्क, शिकायत निवारण, सूचना सत्यापन एवं सुझाव प्रेषण प्रपत्र।',
     changefreq: 'monthly',
-    priority: '0.8',
+    priority: '0.90',
     lastmod: '2026-11-08',
     schema: {
       '@context': 'https://schema.org',
       '@graph': [
         { '@type': 'ContactPage', name: 'Contact UPCOS', url: `${DOMAIN}/contact-us`, inLanguage: 'hi-IN' },
         makeBreadcrumbList([
-          { name: 'Home', url: `${DOMAIN}/` },
-          { name: 'Contact Us', url: `${DOMAIN}/contact-us` }
+          { name: SITE_SHORT_NAME, url: `${DOMAIN}/` },
+          { name: 'संपर्क करें (Contact Us)', url: `${DOMAIN}/contact-us` }
         ])
       ]
     },
@@ -517,13 +528,13 @@ const staticRoutes = [
     title: 'गोपनीयता नीति (Privacy Policy) – UPCOS',
     description: 'डेटा गोपनीयता, कुकीज, Google AdSense अनुपालन एवं उपयोगकर्ता अधिकारों का संपूर्ण विवरण।',
     changefreq: 'monthly',
-    priority: '0.7',
+    priority: '0.50',
     lastmod: '2026-11-08',
     schema: {
       '@context': 'https://schema.org',
       ...makeBreadcrumbList([
-        { name: 'Home', url: `${DOMAIN}/` },
-        { name: 'Privacy Policy', url: `${DOMAIN}/privacy-policy` }
+        { name: SITE_SHORT_NAME, url: `${DOMAIN}/` },
+        { name: 'गोपनीयता नीति (Privacy Policy)', url: `${DOMAIN}/privacy-policy` }
       ])
     },
     bodySnippet: `
@@ -541,13 +552,13 @@ const staticRoutes = [
     title: 'अस्वीकरण एवं विधिक नीति (Disclaimer) – UPCOS',
     description: 'गैर-सरकारी स्पष्टीकरण, अनधिकृत सूचना निषेध एवं विधिक सूचना अस्वीकरण।',
     changefreq: 'monthly',
-    priority: '0.7',
+    priority: '0.50',
     lastmod: '2026-11-08',
     schema: {
       '@context': 'https://schema.org',
       ...makeBreadcrumbList([
-        { name: 'Home', url: `${DOMAIN}/` },
-        { name: 'Disclaimer', url: `${DOMAIN}/disclaimer` }
+        { name: SITE_SHORT_NAME, url: `${DOMAIN}/` },
+        { name: 'अस्वीकरण (Disclaimer)', url: `${DOMAIN}/disclaimer` }
       ])
     },
     bodySnippet: `
@@ -564,13 +575,13 @@ const staticRoutes = [
     title: 'नियम एवं शर्तें (Terms & Conditions) – UPCOS',
     description: 'UPCOS वेबसाइट उपयोग की सामान्य शर्तें, बौद्धिक संपदा अधिकार एवं आचरण नियम।',
     changefreq: 'monthly',
-    priority: '0.7',
+    priority: '0.50',
     lastmod: '2026-11-08',
     schema: {
       '@context': 'https://schema.org',
       ...makeBreadcrumbList([
-        { name: 'Home', url: `${DOMAIN}/` },
-        { name: 'Terms & Conditions', url: `${DOMAIN}/terms-and-conditions` }
+        { name: SITE_SHORT_NAME, url: `${DOMAIN}/` },
+        { name: 'नियम एवं शर्तें (Terms & Conditions)', url: `${DOMAIN}/terms-and-conditions` }
       ])
     },
     bodySnippet: `
@@ -586,13 +597,13 @@ const staticRoutes = [
     title: 'संपादकीय नीति (Editorial Policy) – UPCOS',
     description: 'स्वतंत्रता, निष्पक्षता, स्रोत प्रमाणिकता एवं पत्रकारिता सत्यनिष्ठा के मानक।',
     changefreq: 'monthly',
-    priority: '0.7',
+    priority: '0.50',
     lastmod: '2026-11-08',
     schema: {
       '@context': 'https://schema.org',
       ...makeBreadcrumbList([
-        { name: 'Home', url: `${DOMAIN}/` },
-        { name: 'Editorial Policy', url: `${DOMAIN}/editorial-policy` }
+        { name: SITE_SHORT_NAME, url: `${DOMAIN}/` },
+        { name: 'संपादकीय नीति (Editorial Policy)', url: `${DOMAIN}/editorial-policy` }
       ])
     },
     bodySnippet: `
@@ -608,13 +619,13 @@ const staticRoutes = [
     title: 'तथ्य-जांच नीति (Fact-Checking Policy) – UPCOS',
     description: 'शासनादेशों एवं सरकारी परिपत्रों के सत्यापन की कठोर तथ्य-जांच प्रक्रिया।',
     changefreq: 'monthly',
-    priority: '0.7',
+    priority: '0.50',
     lastmod: '2026-11-08',
     schema: {
       '@context': 'https://schema.org',
       ...makeBreadcrumbList([
-        { name: 'Home', url: `${DOMAIN}/` },
-        { name: 'Fact-Checking Policy', url: `${DOMAIN}/fact-checking-policy` }
+        { name: SITE_SHORT_NAME, url: `${DOMAIN}/` },
+        { name: 'तथ्य-जांच नीति (Fact-Checking Policy)', url: `${DOMAIN}/fact-checking-policy` }
       ])
     },
     bodySnippet: `
@@ -630,13 +641,13 @@ const staticRoutes = [
     title: 'संशोधन एवं अद्यतन नीति (Corrections Policy) – UPCOS',
     description: 'पारदर्शी त्रुटि सुधार, सुधार समय-सारिणी एवं पाठक फीडबैक तंत्र।',
     changefreq: 'monthly',
-    priority: '0.7',
+    priority: '0.50',
     lastmod: '2026-11-08',
     schema: {
       '@context': 'https://schema.org',
       ...makeBreadcrumbList([
-        { name: 'Home', url: `${DOMAIN}/` },
-        { name: 'Corrections Policy', url: `${DOMAIN}/correction-policy` }
+        { name: SITE_SHORT_NAME, url: `${DOMAIN}/` },
+        { name: 'संशोधन नीति (Corrections Policy)', url: `${DOMAIN}/correction-policy` }
       ])
     },
     bodySnippet: `
@@ -652,13 +663,13 @@ const staticRoutes = [
     title: 'कॉपीराइट नीति (Copyright Policy) – UPCOS',
     description: 'सार्वजनिक शासकीय परिपत्र, उचित उपयोग (Fair Use) एवं कॉपीराइट सुरक्षा दिशानिर्देश।',
     changefreq: 'monthly',
-    priority: '0.7',
+    priority: '0.50',
     lastmod: '2026-11-08',
     schema: {
       '@context': 'https://schema.org',
       ...makeBreadcrumbList([
-        { name: 'Home', url: `${DOMAIN}/` },
-        { name: 'Copyright Policy', url: `${DOMAIN}/copyright-policy` }
+        { name: SITE_SHORT_NAME, url: `${DOMAIN}/` },
+        { name: 'कॉपीराइट नीति (Copyright Policy)', url: `${DOMAIN}/copyright-policy` }
       ])
     },
     bodySnippet: `
@@ -674,13 +685,13 @@ const staticRoutes = [
     title: 'विज्ञापन नीति (Advertise With Us) – UPCOS',
     description: 'कर्मचारी हितैषी विज्ञापन दिशानिर्देश एवं Google AdSense अनुपालन नीति।',
     changefreq: 'monthly',
-    priority: '0.6',
+    priority: '0.50',
     lastmod: '2026-11-08',
     schema: {
       '@context': 'https://schema.org',
       ...makeBreadcrumbList([
-        { name: 'Home', url: `${DOMAIN}/` },
-        { name: 'Advertise', url: `${DOMAIN}/advertise` }
+        { name: SITE_SHORT_NAME, url: `${DOMAIN}/` },
+        { name: 'विज्ञापन नीति (Advertise)', url: `${DOMAIN}/advertise` }
       ])
     },
     bodySnippet: `
@@ -696,15 +707,15 @@ const staticRoutes = [
     title: 'साइटमैप (Sitemap) – UPCOS',
     description: 'UPCOS पोर्टल के सभी समाचार, शासनादेश, विभाग, भर्ती सूचनाएं एवं नीति पृष्ठों की संपूर्ण सूची।',
     changefreq: 'daily',
-    priority: '0.7',
+    priority: '0.60',
     lastmod: latestDate,
     schema: {
       '@context': 'https://schema.org',
       '@graph': [
         { '@type': 'CollectionPage', name: 'UPCOS Website Sitemap', url: `${DOMAIN}/sitemap`, inLanguage: 'hi-IN' },
         makeBreadcrumbList([
-          { name: 'Home', url: `${DOMAIN}/` },
-          { name: 'Sitemap', url: `${DOMAIN}/sitemap` }
+          { name: SITE_SHORT_NAME, url: `${DOMAIN}/` },
+          { name: 'साइटमैप (Sitemap)', url: `${DOMAIN}/sitemap` }
         ])
       ]
     },
@@ -831,8 +842,8 @@ const newsRoutes = newsList.map((article, idx) => {
         description: article.shortDescription
       },
       makeBreadcrumbList([
-        { name: 'Home', url: `${DOMAIN}/` },
-        { name: 'News', url: `${DOMAIN}/news` },
+        { name: SITE_SHORT_NAME, url: `${DOMAIN}/` },
+        { name: 'ताज़ा खबरें (News)', url: `${DOMAIN}/news` },
         { name: article.title, url: canonicalUrl }
       ]),
       ...jobNodes
@@ -900,14 +911,15 @@ const orderRoutes = ordersList.map((order) => {
           inLanguage: 'hi-IN',
           url: canonicalUrl,
           publisher: {
-            '@type': 'Organization',
-            name: 'UP Outsource Seva Nigam',
+            '@type': 'NewsMediaOrganization',
+            '@id': `${DOMAIN}/#organization`,
+            name: SITE_NAME,
             url: DOMAIN
           }
         },
         makeBreadcrumbList([
-          { name: 'Home', url: `${DOMAIN}/` },
-          { name: 'Shasanadesh', url: `${DOMAIN}/shasanadesh` },
+          { name: SITE_SHORT_NAME, url: `${DOMAIN}/` },
+          { name: 'शासनादेश (Shasanadesh)', url: `${DOMAIN}/shasanadesh` },
           { name: order.orderNumber, url: canonicalUrl }
         ])
       ]
@@ -948,8 +960,8 @@ const deptRoutes = departmentsList.map((dept) => {
           inLanguage: 'hi-IN'
         },
         makeBreadcrumbList([
-          { name: 'Home', url: `${DOMAIN}/` },
-          { name: 'Departments', url: `${DOMAIN}/departments` },
+          { name: SITE_SHORT_NAME, url: `${DOMAIN}/` },
+          { name: 'विभाग (Departments)', url: `${DOMAIN}/departments` },
           { name: dept.name, url: canonicalUrl }
         ])
       ]
@@ -1001,6 +1013,49 @@ const rootHtml = template
 fs.writeFileSync(BASE_HTML, rootHtml, 'utf-8');
 console.log('Prerendered: /index.html');
 
+const WEBSITE_NODE = {
+  '@type': 'WebSite',
+  '@id': `${DOMAIN}/#website`,
+  url: `${DOMAIN}/`,
+  name: SITE_SHORT_NAME,
+  alternateName: [SITE_NAME, 'उत्तर प्रदेश आउटसोर्स सेवा निगम (UPCOS)', 'UP Outsource Seva Nigam', 'UPCOS Portal'],
+  description: 'उत्तर प्रदेश आउटसोर्स सेवा निगम (UPCOS) समाचार एवं कर्मचारी पोर्टल — शासनादेश, सेवायोजन भर्ती, मानदेय अपडेट और ईपीएफ-ईएसआई जानकारी का स्वतंत्र मंच।',
+  inLanguage: ['hi-IN', 'en-IN'],
+  publisher: { '@id': `${DOMAIN}/#organization` },
+  potentialAction: {
+    '@type': 'SearchAction',
+    target: {
+      '@type': 'EntryPoint',
+      urlTemplate: `${DOMAIN}/search?q={search_term_string}`
+    },
+    'query-input': 'required name=search_term_string'
+  }
+};
+
+const ORGANIZATION_NODE = {
+  '@type': 'NewsMediaOrganization',
+  '@id': `${DOMAIN}/#organization`,
+  name: SITE_NAME,
+  alternateName: [SITE_SHORT_NAME, 'UP Outsource Seva Nigam'],
+  url: `${DOMAIN}/`,
+  description: 'Independent information and awareness portal for Uttar Pradesh outsourced and contractual employees.',
+  foundingLocation: 'Uttar Pradesh, India',
+  logo: {
+    '@type': 'ImageObject',
+    url: `${DOMAIN}/logo.png`,
+    width: 1024,
+    height: 1024
+  },
+  sameAs: [
+    'https://www.facebook.com/people/UP-outsource-Seva-Nigam-News-and-Information/61580301641301/',
+    'https://x.com/UPOutsource',
+    'https://t.me/UPOutsource',
+    'https://www.youtube.com/@UPOutsource',
+    'https://www.instagram.com/upoutsource'
+  ],
+  publishingPrinciples: `${DOMAIN}/editorial-policy`
+};
+
 // Prerender every route HTML file
 allRoutes.forEach((r) => {
   const targetDir = path.join(DIST_DIR, r.path);
@@ -1019,6 +1074,8 @@ allRoutes.forEach((r) => {
 
   html = html.replace(/<title>.*?<\/title>/i, `<title>${safeTitleText}</title>`);
   html = html.replace(/<meta name="title" content=".*?" \/>/i, `<meta name="title" content="${safeTitle}" />`);
+  html = html.replace(/<meta name="application-name" content=".*?" \/>/i, `<meta name="application-name" content="${escapeHtmlAttr(SITE_SHORT_NAME)}" />`);
+  html = html.replace(/<meta name="publisher" content=".*?" \/>/i, `<meta name="publisher" content="${escapeHtmlAttr(SITE_NAME)}" />`);
   html = html.replace(/<meta name="description" content=".*?" \/>/i, `<meta name="description" content="${safeDesc}" />`);
   html = html.replace(/<meta name="publish_date" content=".*?" \/>/i, `<meta name="publish_date" content="${escapeHtmlAttr(routeDateShort)}" />`);
   html = html.replace(/<meta name="date" content=".*?" \/>/i, `<meta name="date" content="${escapeHtmlAttr(routeDateShort)}" />`);
@@ -1028,6 +1085,7 @@ allRoutes.forEach((r) => {
   html = html.replace(/<link rel="canonical" href=".*?" \/>/i, `<link rel="canonical" href="${canonicalUrl}" />`);
   html = html.replace(/<link rel="alternate" hreflang="hi-IN" href=".*?" \/>/i, `<link rel="alternate" hreflang="hi-IN" href="${canonicalUrl}" />`);
   html = html.replace(/<link rel="alternate" hreflang="x-default" href=".*?" \/>/i, `<link rel="alternate" hreflang="x-default" href="${canonicalUrl}" />`);
+  html = html.replace(/<meta property="og:site_name" content=".*?" \/>/i, `<meta property="og:site_name" content="${escapeHtmlAttr(SITE_SHORT_NAME)}" />`);
   html = html.replace(/<meta property="og:title" content=".*?" \/>/i, `<meta property="og:title" content="${safeTitle}" />`);
   html = html.replace(/<meta property="og:description" content=".*?" \/>/i, `<meta property="og:description" content="${safeDesc}" />`);
   html = html.replace(/<meta property="og:url" content=".*?" \/>/i, `<meta property="og:url" content="${canonicalUrl}" />`);
@@ -1054,19 +1112,61 @@ allRoutes.forEach((r) => {
     html = html.replace(/\s*<meta property="og:image:height" content=".*?" \/>/i, '');
   }
 
-  const extraHeadTags = [];
-  if (r.section) {
-    extraHeadTags.push(`  <meta property="article:section" content="${escapeHtmlAttr(r.section)}" />`);
-  }
+  const routeWebPageNode = {
+    '@type': 'WebPage',
+    '@id': `${canonicalUrl}#webpage`,
+    url: canonicalUrl,
+    name: r.title,
+    description: r.description,
+    isPartOf: { '@id': `${DOMAIN}/#website` },
+    about: { '@id': `${DOMAIN}/#organization` },
+    datePublished: routeDateIso,
+    dateModified: routeDateIso,
+    inLanguage: 'hi-IN',
+    primaryImageOfPage: {
+      '@type': 'ImageObject',
+      url: resolvedImg
+    }
+  };
+
+  let routeExtraNodes = [];
   if (r.schema) {
-    extraHeadTags.push(`  <script id="jsonld-article-schema" type="application/ld+json">${JSON.stringify(r.schema)}</script>`);
-  }
-  if (extraHeadTags.length > 0) {
-    html = html.replace('</head>', `${extraHeadTags.join('\n')}\n</head>`);
+    if (Array.isArray(r.schema['@graph'])) {
+      routeExtraNodes = r.schema['@graph'];
+    } else {
+      const { ['@context']: _ctx, ...rest } = r.schema;
+      routeExtraNodes = [rest];
+    }
   }
 
+  const unifiedPrimarySchema = {
+    '@context': 'https://schema.org',
+    '@graph': [WEBSITE_NODE, ORGANIZATION_NODE, routeWebPageNode, ...routeExtraNodes]
+  };
+
+  html = html.replace(
+    /<script id="jsonld-primary-schema" type="application\/ld\+json">[\s\S]*?<\/script>/i,
+    `<script id="jsonld-primary-schema" type="application/ld+json">${JSON.stringify(unifiedPrimarySchema)}</script>`
+  );
+
+  if (r.section) {
+    html = html.replace('</head>', `  <meta property="article:section" content="${escapeHtmlAttr(r.section)}" />\n</head>`);
+  }
+
+  const breadcrumbNode = routeExtraNodes.find((n) => n && n['@type'] === 'BreadcrumbList');
+  const breadcrumbHtml =
+    breadcrumbNode && Array.isArray(breadcrumbNode.itemListElement)
+      ? `<nav aria-label="Breadcrumb" style="max-width:850px;margin:1rem auto 0;padding:0 1rem;font-family:sans-serif;font-size:0.85rem;color:#475569;">${breadcrumbNode.itemListElement
+          .map((item, idx) =>
+            idx === breadcrumbNode.itemListElement.length - 1
+              ? `<span>${escapeHtmlText(item.name)}</span>`
+              : `<a href="${escapeHtmlAttr(item.item.replace(DOMAIN, '') || '/')}">${escapeHtmlText(item.name)}</a>`
+          )
+          .join(' &rsaquo; ')}</nav>`
+      : '';
+
   const metaStrip = !r.bodySnippet.includes('<time ')
-    ? `<div style="max-width:850px;margin:1rem auto 0;padding:0 1rem;font-family:sans-serif;font-size:0.85rem;color:#475569;">प्रकाशक: <strong>UPCOS Editorial Team</strong> | अद्यतन तिथि: <time datetime="${escapeHtmlAttr(routeDateIso)}">${escapeHtmlText(routeDateShort)}</time></div>`
+    ? `<div style="max-width:850px;margin:0.75rem auto 0;padding:0 1rem;font-family:sans-serif;font-size:0.85rem;color:#475569;">प्रकाशक: <strong>${escapeHtmlText(SITE_NAME)}</strong> | अद्यतन तिथि: <time datetime="${escapeHtmlAttr(routeDateIso)}">${escapeHtmlText(routeDateShort)}</time></div>`
     : '';
   const visualBanner = !r.bodySnippet.includes('<img ')
     ? `<div style="max-width:850px;margin:1rem auto 0;padding:0 1rem;"><img src="/og-banner.jpg" alt="${safeTitle}" width="1376" height="768" style="max-width:100%;height:auto;border-radius:10px;" /></div>`
@@ -1074,7 +1174,7 @@ allRoutes.forEach((r) => {
 
   html = html.replace(
     '<div id="root"></div>',
-    `<div id="root">${SITE_HEADER}${metaStrip}${visualBanner}${r.bodySnippet}${SITE_FOOTER}</div>`
+    `<div id="root">${SITE_HEADER}${breadcrumbHtml}${r.bodySnippet}${metaStrip}${visualBanner}${SITE_FOOTER}</div>`
   );
 
   fs.writeFileSync(path.join(targetDir, 'index.html'), html, 'utf-8');

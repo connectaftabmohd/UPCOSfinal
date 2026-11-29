@@ -244,13 +244,15 @@ export const Footer: React.FC<FooterProps> = ({
               </li>
               <li>
                 <a
-                  href="https://upcos.org"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-amber-400 transition flex items-center gap-1.5"
+                  href="/"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate({ type: 'home' });
+                  }}
+                  className="hover:text-amber-400 transition flex items-center gap-1.5 cursor-pointer"
                 >
                   <ChevronRight className="w-3 h-3 text-slate-600" />
-                  <span>UPCOS Portal (upcos.org)</span>
+                  <span>{isEnglish ? 'UPCOS Home Portal' : 'UPCOS – मुख्य पोर्टल (Home)'}</span>
                 </a>
               </li>
             </ul>

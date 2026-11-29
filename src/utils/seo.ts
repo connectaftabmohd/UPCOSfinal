@@ -37,13 +37,15 @@ export function resolveAbsoluteImageUrl(img?: string): string {
   return `${SITE_DOMAIN}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
 }
 
+export const SITE_NAME = 'UPCOS – UP Outsource Seva Nigam';
+export const SITE_SHORT_NAME = 'UPCOS';
+
 export function updatePageSEO(config: SEOConfig): void {
   // 1. Update Document Title
-  const baseTitle = 'UP Outsource Seva Nigam';
   const fullTitle =
-    config.title.includes(baseTitle) || config.title.includes('UPCOS')
+    config.title.includes(SITE_NAME) || config.title.includes(SITE_SHORT_NAME) || config.title.includes('UP Outsource Seva Nigam')
       ? config.title
-      : `${config.title} | ${baseTitle}`;
+      : `${config.title} | ${SITE_NAME}`;
   document.title = fullTitle;
 
   // 2. Helper to set or create meta tag
@@ -68,6 +70,8 @@ export function updatePageSEO(config: SEOConfig): void {
   setMetaTag('name', 'googlebot', config.noindex ? 'noindex, nofollow' : 'index, follow');
 
   // 4. Primary Meta Tags
+  setMetaTag('name', 'application-name', SITE_SHORT_NAME);
+  setMetaTag('name', 'publisher', SITE_NAME);
   setMetaTag('name', 'description', config.description);
   setMetaTag('name', 'title', fullTitle);
   if (config.keywords && config.keywords.length > 0) {
@@ -78,7 +82,7 @@ export function updatePageSEO(config: SEOConfig): void {
   const currentUrl = config.canonicalUrl || getCanonicalUrl(window.location.pathname);
   const ogImage = resolveAbsoluteImageUrl(config.image);
 
-  setMetaTag('property', 'og:site_name', 'UP Outsource Seva Nigam');
+  setMetaTag('property', 'og:site_name', SITE_SHORT_NAME);
   setMetaTag('property', 'og:title', fullTitle);
   setMetaTag('property', 'og:description', config.description);
   setMetaTag('property', 'og:type', config.ogType || 'website');
@@ -137,19 +141,60 @@ export function updatePageSEO(config: SEOConfig): void {
     setLinkTag('alternate', currentUrl, ['hreflang', 'x-default']);
   }
 
-  // 8. Dynamic JSON-LD Structured Data
-  const existingDynamicSchema = document.getElementById('dynamic-jsonld-schema');
-  if (existingDynamicSchema) {
-    existingDynamicSchema.remove();
+  // 8. Dynamic JSON-LD Structured Data (always linked to unified WebSite & Organization)
+  ['jsonld-primary-schema', 'jsonld-home-faq-schema', 'jsonld-article-schema', 'dynamic-jsonld-schema'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.remove();
+  });
+
+  const websiteNode: Record<string, unknown> = {
+    '@type': 'WebSite',
+    '@id': `${SITE_DOMAIN}/#website`,
+    url: `${SITE_DOMAIN}/`,
+    name: SITE_SHORT_NAME,
+    alternateName: [SITE_NAME, 'उत्तर प्रदेश आउटसोर्स सेवा निगम (UPCOS)', 'UP Outsource Seva Nigam', 'UPCOS Portal'],
+    inLanguage: ['hi-IN', 'en-IN'],
+    publisher: { '@id': `${SITE_DOMAIN}/#organization` },
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: {
+        '@type': 'EntryPoint',
+        urlTemplate: `${SITE_DOMAIN}/search?q={search_term_string}`
+      },
+      'query-input': 'required name=search_term_string'
+    }
+  };
+
+  const webPageNode: Record<string, unknown> = {
+    '@type': 'WebPage',
+    '@id': `${currentUrl}#webpage`,
+    url: currentUrl,
+    name: fullTitle,
+    description: config.description,
+    isPartOf: { '@id': `${SITE_DOMAIN}/#website` },
+    inLanguage: 'hi-IN'
+  };
+
+  const extraNodes: Record<string, unknown>[] = [];
+  if (config.structuredData) {
+    if (Array.isArray((config.structuredData as { '@graph'?: unknown[] })['@graph'])) {
+      for (const node of (config.structuredData as { '@graph': Record<string, unknown>[] })['@graph']) {
+        if (node && typeof node === 'object') extraNodes.push(node);
+      }
+    } else {
+      const { ['@context']: _ctx, ...rest } = config.structuredData;
+      if (Object.keys(rest).length > 0) extraNodes.push(rest);
+    }
   }
 
-  if (config.structuredData) {
-    const script = document.createElement('script');
-    script.id = 'dynamic-jsonld-schema';
-    script.type = 'application/ld+json';
-    script.text = JSON.stringify(config.structuredData);
-    document.head.appendChild(script);
-  }
+  const script = document.createElement('script');
+  script.id = 'dynamic-jsonld-schema';
+  script.type = 'application/ld+json';
+  script.text = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': [websiteNode, webPageNode, ...extraNodes]
+  });
+  document.head.appendChild(script);
 }
 
 export interface JobPostingJsonLdInput {

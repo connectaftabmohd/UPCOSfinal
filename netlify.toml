@@ -88,12 +88,79 @@
   force = true
 
 [[redirects]]
+  from = "/manifest.webmanifest"
+  to = "/manifest.webmanifest"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/google871fcd09be8827f9.html"
   to = "/google871fcd09be8827f9.html"
   status = 200
   force = true
 
 [[redirects]]
+  from = "/social-welfare"
+  to = "/departments/social-welfare"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/health"
+  to = "/departments/health"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/education"
+  to = "/departments/education"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/panchayati-raj"
+  to = "/departments/panchayati-raj"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/urban-dev"
+  to = "/departments/urban-dev"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/energy-uppcl"
+  to = "/departments/energy-uppcl"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/women-child"
+  to = "/departments/women-child"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/revenue"
+  to = "/departments/revenue"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/police-home"
+  to = "/departments/police-home"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/transport"
+  to = "/departments/transport"
+  status = 301
+  force = true
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200
+

@@ -16,7 +16,8 @@ import {
   UserCheck,
   Bookmark,
   Bell,
-  FileText
+  FileText,
+  Phone
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { PageView, UserProfile } from '../types';
@@ -83,10 +84,11 @@ export const Header: React.FC<HeaderProps> = ({
 
   const navLinks = [
     { label: currentLang === 'hi' ? 'ताज़ा खबरें' : 'Latest News', path: '/news', view: { type: 'news-list' } as PageView, icon: Newspaper },
-    { label: currentLang === 'hi' ? 'विभाग' : 'Departments', path: '/departments', view: { type: 'departments' } as PageView, icon: Building },
     { label: currentLang === 'hi' ? 'शासनादेश' : 'Gov Orders', path: '/shasanadesh', view: { type: 'gov-orders' } as PageView, icon: FileText },
+    { label: currentLang === 'hi' ? 'विभाग' : 'Departments', path: '/departments', view: { type: 'departments' } as PageView, icon: Building },
     { label: currentLang === 'hi' ? 'कर्मचारी केंद्र' : 'Employee Hub', path: '/employee-hub', view: { type: 'employee-hub' } as PageView, icon: HelpCircle },
-    { label: currentLang === 'hi' ? 'कम्युनिटी फोरम' : 'Community Forum', path: '/employee-community', view: { type: 'talk-corner' } as PageView, icon: MessageSquareQuote },
+    { label: currentLang === 'hi' ? 'कर्मचारी संवाद' : 'Community', path: '/employee-community', view: { type: 'talk-corner' } as PageView, icon: MessageSquareQuote },
+    { label: currentLang === 'hi' ? 'संपर्क करें' : 'Contact Us', path: '/contact-us', view: { type: 'contact' } as PageView, icon: Phone },
   ];
 
   const isActive = (view: PageView) => {
@@ -96,6 +98,7 @@ export const Header: React.FC<HeaderProps> = ({
     if (view.type === 'departments' && (currentView.type === 'departments' || currentView.type === 'department-detail')) return true;
     if (view.type === 'employee-hub' && currentView.type === 'employee-hub') return true;
     if (view.type === 'talk-corner' && currentView.type === 'talk-corner') return true;
+    if (view.type === 'contact' && currentView.type === 'contact') return true;
     if (view.type === 'about' && currentView.type === 'about') return true;
     return false;
   };

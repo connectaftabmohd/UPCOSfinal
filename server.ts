@@ -170,23 +170,28 @@ async function startServer() {
     return `${proto}://${host}`;
   };
 
+  const SITE_NAME = "UPCOS – UP Outsource Seva Nigam";
+  const SITE_SHORT_NAME = "UPCOS";
+
   const buildRouteSocialMeta = (pathname: string, origin: string) => {
     const cleanPath = pathname.split("?")[0].replace(/\/+$/, "") || "/";
     const defaultImg = `${origin}/og-banner.jpg`;
     const latestNewsDate = dbService.getNews()[0]?.publicationDate || "2026-11-26";
     const meta = {
-      title: "UPCOS – UP Outsource Seva Nigam News, Shasanadesh & Jobs",
+      title: "उत्तर प्रदेश आउटसोर्स सेवा निगम समाचार (UPCOS) – शासनादेश एवं भर्ती पोर्टल",
       description:
-        "यूपी आउटसोर्स एवं संविदा कर्मचारियों के लिए ताज़ा समाचार, सेवायोजन भर्ती, शासनादेश (Shasanadesh), मानदेय अपडेट और ईपीएफ-ईएसआई जानकारी का स्वतंत्र पोर्टल।",
+        "उत्तर प्रदेश आउटसोर्स सेवा निगम (UPCOS) समाचार एवं कर्मचारी पोर्टल — शासनादेश, सेवायोजन भर्ती, मानदेय अपडेट और ईपीएफ-ईएसआई जानकारी का स्वतंत्र मंच।",
       image: defaultImg,
       defaultImage: defaultImg,
       url: `${origin}${cleanPath === "/" ? "/" : cleanPath}`,
+      isHome: cleanPath === "/",
       ogType: "website" as "website" | "article",
       publishedDate: latestNewsDate,
       author: "UPCOS Editorial Team",
       statusCode: 200,
       noindex: false,
-      robotsContent: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+      robotsContent: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+      breadcrumbs: [{ name: SITE_SHORT_NAME, url: `${origin}/` }] as Array<{ name: string; url: string }>
     };
 
     const resolveImg = (img?: string) => {
@@ -195,97 +200,119 @@ async function startServer() {
       return `${origin}${img.startsWith("/") ? "" : "/"}${img}`;
     };
 
-    const staticPolicyMeta: Record<string, { title: string; description: string }> = {
+    const staticPolicyMeta: Record<string, { title: string; description: string; label?: string }> = {
       "/": {
-        title: "UPCOS – UP Outsource Seva Nigam News, Shasanadesh & Jobs",
+        title: "उत्तर प्रदेश आउटसोर्स सेवा निगम समाचार (UPCOS) – शासनादेश एवं भर्ती पोर्टल",
         description:
-          "यूपी आउटसोर्स एवं संविदा कर्मचारियों के लिए ताज़ा समाचार, सेवायोजन भर्ती, शासनादेश (Shasanadesh), मानदेय अपडेट और ईपीएफ-ईएसआई जानकारी का स्वतंत्र पोर्टल।"
+          "उत्तर प्रदेश आउटसोर्स सेवा निगम (UPCOS) समाचार एवं कर्मचारी पोर्टल — शासनादेश, सेवायोजन भर्ती, मानदेय अपडेट और ईपीएफ-ईएसआई जानकारी का स्वतंत्र मंच।"
       },
       "/news": {
         title: "ताज़ा खबरें एवं विभागीय समाचार – UPCOS",
         description:
-          "उत्तर प्रदेश आउटसोर्सिंग एवं संविदा कर्मचारियों से जुड़े नवीनतम समाचार, मानदेय वृद्धि एवं सेवायोजन भर्ती सूचनाएं।"
+          "उत्तर प्रदेश आउटसोर्सिंग एवं संविदा कर्मचारियों से जुड़े नवीनतम समाचार, मानदेय वृद्धि एवं सेवायोजन भर्ती सूचनाएं।",
+        label: "ताज़ा खबरें (News)"
       },
       "/shasanadesh": {
         title: "शासनादेश एवं विधिक परिपत्र (Shasanadesh) – UPCOS",
         description:
-          "उत्तर प्रदेश शासन के कार्मिक, वित्त एवं अन्य विभागों द्वारा जारी आउटसोर्सिंग संबंधी आधिकारिक शासनादेश।"
+          "उत्तर प्रदेश शासन के कार्मिक, वित्त एवं अन्य विभागों द्वारा जारी आउटसोर्सिंग संबंधी आधिकारिक शासनादेश।",
+        label: "शासनादेश (Shasanadesh)"
       },
       "/departments": {
         title: "विभागीय मार्गदर्शिका एवं सूचना – UPCOS",
         description:
-          "स्वास्थ्य, शिक्षा, पंचायती राज, ऊर्जा समेत उ.प्र. के सभी प्रमुख सरकारी विभागों के आउटसोर्स कर्मचारी आदेश।"
+          "स्वास्थ्य, शिक्षा, पंचायती राज, ऊर्जा समेत उ.प्र. के सभी प्रमुख सरकारी विभागों के आउटसोर्स कर्मचारी आदेश।",
+        label: "विभाग (Departments)"
       },
       "/employee-hub": {
         title: "कर्मचारी सूचना हब एवं वेतन कैलकुलेटर – UPCOS",
         description:
-          "वेतन श्रेणियां, ईपीएफ-ईएसआई कैलकुलेटर, अवकाश नियम और कर्मचारी अधिकार संबंधी विस्तृत जानकारी।"
+          "वेतन श्रेणियां, ईपीएफ-ईएसआई कैलकुलेटर, अवकाश नियम और कर्मचारी अधिकार संबंधी विस्तृत जानकारी।",
+        label: "कर्मचारी हब (Employee Hub)"
       },
       "/employee-community": {
         title: "कर्मचारी संवाद एवं विचार मंच – UPCOS",
         description:
-          "उत्तर प्रदेश के 75 जनपदों के आउटसोर्स कर्मचारियों का स्वतंत्र संवाद, समस्या साझा एवं सहायता मंच।"
+          "उत्तर प्रदेश के 75 जनपदों के आउटसोर्स कर्मचारियों का स्वतंत्र संवाद, समस्या साझा एवं सहायता मंच।",
+        label: "कर्मचारी संवाद (Community)"
       },
       "/about-us": {
         title: "हमारे बारे में (About Us) – UPCOS",
         description:
-          "UPCOS का परिचय, उद्देश्य, स्वतंत्र पहचान और उत्तर प्रदेश आउटसोर्सिंग कर्मचारियों के सशक्तिकरण का मिशन।"
+          "UPCOS का परिचय, उद्देश्य, स्वतंत्र पहचान और उत्तर प्रदेश आउटसोर्सिंग कर्मचारियों के सशक्तिकरण का मिशन।",
+        label: "हमारे बारे में (About Us)"
       },
       "/contact-us": {
         title: "संपर्क सूत्र एवं संपादकीय डेस्क (Contact Us) – UPCOS",
         description:
-          "संपादकीय टीम से संपर्क, शिकायत निवारण, सूचना सत्यापन एवं सुझाव प्रेषण प्रपत्र।"
+          "संपादकीय टीम से संपर्क, शिकायत निवारण, सूचना सत्यापन एवं सुझाव प्रेषण प्रपत्र।",
+        label: "संपर्क करें (Contact Us)"
       },
       "/privacy-policy": {
         title: "गोपनीयता नीति (Privacy Policy) – UPCOS",
         description:
-          "डेटा गोपनीयता, कुकीज, Google AdSense अनुपालन एवं उपयोगकर्ता अधिकारों का संपूर्ण विवरण।"
+          "डेटा गोपनीयता, कुकीज, Google AdSense अनुपालन एवं उपयोगकर्ता अधिकारों का संपूर्ण विवरण।",
+        label: "गोपनीयता नीति (Privacy Policy)"
       },
       "/disclaimer": {
         title: "अस्वीकरण एवं विधिक नीति (Disclaimer) – UPCOS",
         description:
-          "गैर-सरकारी स्पष्टीकरण, अनधिकृत सूचना निषेध एवं विधिक सूचना अस्वीकरण।"
+          "गैर-सरकारी स्पष्टीकरण, अनधिकृत सूचना निषेध एवं विधिक सूचना अस्वीकरण।",
+        label: "अस्वीकरण (Disclaimer)"
       },
       "/terms-and-conditions": {
         title: "नियम एवं शर्तें (Terms & Conditions) – UPCOS",
         description:
-          "UPCOS वेबसाइट उपयोग की सामान्य शर्तें, बौद्धिक संपदा अधिकार एवं आचरण नियम।"
+          "UPCOS वेबसाइट उपयोग की सामान्य शर्तें, बौद्धिक संपदा अधिकार एवं आचरण नियम।",
+        label: "नियम एवं शर्तें (Terms & Conditions)"
       },
       "/editorial-policy": {
         title: "संपादकीय नीति (Editorial Policy) – UPCOS",
         description:
-          "स्वतंत्रता, निष्पक्षता, स्रोत प्रमाणिकता एवं पत्रकारिता सत्यनिष्ठा के मानक।"
+          "स्वतंत्रता, निष्पक्षता, स्रोत प्रमाणिकता एवं पत्रकारिता सत्यनिष्ठा के मानक।",
+        label: "संपादकीय नीति (Editorial Policy)"
       },
       "/fact-checking-policy": {
         title: "तथ्य-जांच नीति (Fact-Checking Policy) – UPCOS",
         description:
-          "शासनादेशों एवं सरकारी परिपत्रों के सत्यापन की कठोर तथ्य-जांच प्रक्रिया।"
+          "शासनादेशों एवं सरकारी परिपत्रों के सत्यापन की कठोर तथ्य-जांच प्रक्रिया।",
+        label: "तथ्य-जांच नीति (Fact-Checking Policy)"
       },
       "/correction-policy": {
         title: "संशोधन एवं अद्यतन नीति (Corrections Policy) – UPCOS",
         description:
-          "पारदर्शी त्रुटि सुधार, सुधार समय-सारिणी एवं पाठक फीडबैक तंत्र।"
+          "पारदर्शी त्रुटि सुधार, सुधार समय-सारिणी एवं पाठक फीडबैक तंत्र।",
+        label: "संशोधन नीति (Corrections Policy)"
       },
       "/copyright-policy": {
         title: "कॉपीराइट नीति (Copyright Policy) – UPCOS",
         description:
-          "सार्वजनिक शासकीय परिपत्र, उचित उपयोग (Fair Use) एवं कॉपीराइट सुरक्षा दिशानिर्देश।"
+          "सार्वजनिक शासकीय परिपत्र, उचित उपयोग (Fair Use) एवं कॉपीराइट सुरक्षा दिशानिर्देश।",
+        label: "कॉपीराइट नीति (Copyright Policy)"
       },
       "/advertise": {
         title: "विज्ञापन नीति (Advertise With Us) – UPCOS",
         description:
-          "कर्मचारी हितैषी विज्ञापन दिशानिर्देश एवं Google AdSense अनुपालन नीति।"
+          "कर्मचारी हितैषी विज्ञापन दिशानिर्देश एवं Google AdSense अनुपालन नीति।",
+        label: "विज्ञापन नीति (Advertise)"
       },
       "/sitemap": {
         title: "साइटमैप (Sitemap) – UPCOS",
         description:
-          "UPCOS पोर्टल के सभी समाचार, शासनादेश, विभाग, भर्ती सूचनाएं एवं नीति पृष्ठों की संपूर्ण सूची।"
+          "UPCOS पोर्टल के सभी समाचार, शासनादेश, विभाग, भर्ती सूचनाएं एवं नीति पृष्ठों की संपूर्ण सूची।",
+        label: "साइटमैप (Sitemap)"
       }
     };
 
     if (staticPolicyMeta[cleanPath]) {
       meta.title = staticPolicyMeta[cleanPath].title;
       meta.description = staticPolicyMeta[cleanPath].description;
+      if (staticPolicyMeta[cleanPath].label) {
+        meta.breadcrumbs = [
+          { name: SITE_SHORT_NAME, url: `${origin}/` },
+          { name: staticPolicyMeta[cleanPath].label!, url: meta.url }
+        ];
+      }
       return meta;
     }
 
@@ -294,6 +321,10 @@ async function startServer() {
       meta.description = "UPCOS पोर्टल पर समाचार, शासनादेश और विभागीय सूचना खोजें।";
       meta.noindex = true;
       meta.robotsContent = "noindex, follow";
+      meta.breadcrumbs = [
+        { name: SITE_SHORT_NAME, url: `${origin}/` },
+        { name: "खोज (Search)", url: meta.url }
+      ];
       return meta;
     }
 
@@ -315,6 +346,11 @@ async function startServer() {
         meta.ogType = "article";
         meta.publishedDate = article.publicationDate || meta.publishedDate;
         meta.author = article.author || meta.author;
+        meta.breadcrumbs = [
+          { name: SITE_SHORT_NAME, url: `${origin}/` },
+          { name: "ताज़ा खबरें (News)", url: `${origin}/news` },
+          { name: article.title, url: meta.url }
+        ];
         return meta;
       }
     } else if (cleanPath.startsWith("/shasanadesh/")) {
@@ -325,6 +361,11 @@ async function startServer() {
         meta.description = order.summary || meta.description;
         meta.ogType = "article";
         meta.publishedDate = order.date || meta.publishedDate;
+        meta.breadcrumbs = [
+          { name: SITE_SHORT_NAME, url: `${origin}/` },
+          { name: "शासनादेश (Shasanadesh)", url: `${origin}/shasanadesh` },
+          { name: order.orderNumber, url: meta.url }
+        ];
         return meta;
       }
     } else if (cleanPath.startsWith("/departments/")) {
@@ -333,6 +374,11 @@ async function startServer() {
       if (dept) {
         meta.title = `${dept.name} (${dept.englishName}) – आउटसोर्स समाचार व शासनादेश | UPCOS`;
         meta.description = dept.description || meta.description;
+        meta.breadcrumbs = [
+          { name: SITE_SHORT_NAME, url: `${origin}/` },
+          { name: "विभाग (Departments)", url: `${origin}/departments` },
+          { name: dept.name, url: meta.url }
+        ];
         return meta;
       }
     }
@@ -352,12 +398,18 @@ async function startServer() {
     const safeImg = escapeAttr(meta.image);
     const safeUrl = escapeAttr(meta.url);
     const safeRobots = escapeAttr(meta.robotsContent);
+    const safeSiteName = escapeAttr(SITE_NAME);
+    const safeShortName = escapeAttr(SITE_SHORT_NAME);
     const pubDateShort = escapeAttr((meta.publishedDate || "2026-11-26").slice(0, 10));
     const pubDateIso = escapeAttr(meta.publishedDate?.includes("T") ? meta.publishedDate : `${pubDateShort}T09:30:00+05:30`);
     const safeAuthor = escapeAttr(meta.author || "UPCOS Editorial Team");
+    const origin = meta.url.replace(/^(https?:\/\/[^/]+).*$/, "$1");
+
     let output = html
       .replace(/<title>.*?<\/title>/i, `<title>${safeTitle}</title>`)
       .replace(/<meta name="title" content=".*?" \/>/i, `<meta name="title" content="${safeTitle}" />`)
+      .replace(/<meta name="application-name" content=".*?" \/>/i, `<meta name="application-name" content="${safeShortName}" />`)
+      .replace(/<meta name="publisher" content=".*?" \/>/i, `<meta name="publisher" content="${safeSiteName}" />`)
       .replace(/<meta name="description" content=".*?" \/>/i, `<meta name="description" content="${safeDesc}" />`)
       .replace(/<meta name="author" content=".*?" \/>/i, `<meta name="author" content="${safeAuthor}" />`)
       .replace(/<meta name="publish_date" content=".*?" \/>/i, `<meta name="publish_date" content="${pubDateShort}" />`)
@@ -371,6 +423,7 @@ async function startServer() {
       .replace(/<link rel="alternate" hreflang="hi-IN" href=".*?" \/>/i, `<link rel="alternate" hreflang="hi-IN" href="${safeUrl}" />`)
       .replace(/<link rel="alternate" hreflang="x-default" href=".*?" \/>/i, `<link rel="alternate" hreflang="x-default" href="${safeUrl}" />`)
       .replace(/<meta property="og:type" content=".*?" \/>/i, `<meta property="og:type" content="${meta.ogType}" />`)
+      .replace(/<meta property="og:site_name" content=".*?" \/>/i, `<meta property="og:site_name" content="${safeShortName}" />`)
       .replace(/<meta property="og:title" content=".*?" \/>/i, `<meta property="og:title" content="${safeTitle}" />`)
       .replace(/<meta property="og:description" content=".*?" \/>/i, `<meta property="og:description" content="${safeDesc}" />`)
       .replace(/<meta property="og:url" content=".*?" \/>/i, `<meta property="og:url" content="${safeUrl}" />`)
@@ -383,6 +436,56 @@ async function startServer() {
       .replace(/<meta name="twitter:image" content=".*?" \/>/i, `<meta name="twitter:image" content="${safeImg}" />`)
       .replace(/<meta name="twitter:image:alt" content=".*?" \/>/i, `<meta name="twitter:image:alt" content="${safeTitle}" />`);
 
+    if (!meta.isHome) {
+      const routeSchema = {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": `${origin}/#website`,
+            url: `${origin}/`,
+            name: SITE_SHORT_NAME,
+            alternateName: [SITE_NAME, "उत्तर प्रदेश आउटसोर्स सेवा निगम (UPCOS)", "UP Outsource Seva Nigam", "UPCOS Portal"],
+            publisher: { "@id": `${origin}/#organization` }
+          },
+          {
+            "@type": "NewsMediaOrganization",
+            "@id": `${origin}/#organization`,
+            name: SITE_NAME,
+            alternateName: [SITE_SHORT_NAME, "UP Outsource Seva Nigam"],
+            url: `${origin}/`,
+            logo: { "@type": "ImageObject", url: `${origin}/logo.png`, width: 1024, height: 1024 }
+          },
+          {
+            "@type": "WebPage",
+            "@id": `${meta.url}#webpage`,
+            url: meta.url,
+            name: meta.title,
+            description: meta.description,
+            isPartOf: { "@id": `${origin}/#website` },
+            about: { "@id": `${origin}/#organization` },
+            datePublished: pubDateIso,
+            dateModified: pubDateIso,
+            inLanguage: "hi-IN",
+            primaryImageOfPage: { "@type": "ImageObject", url: meta.image }
+          },
+          {
+            "@type": "BreadcrumbList",
+            itemListElement: meta.breadcrumbs.map((c, idx) => ({
+              "@type": "ListItem",
+              position: idx + 1,
+              name: c.name,
+              item: c.url
+            }))
+          }
+        ]
+      };
+      output = output.replace(
+        /<script id="jsonld-primary-schema" type="application\/ld\+json">[\s\S]*?<\/script>/i,
+        `<script id="jsonld-primary-schema" type="application/ld+json">${JSON.stringify(routeSchema)}</script>`
+      );
+    }
+
     if (meta.image !== meta.defaultImage) {
       output = output
         .replace(/\s*<meta property="og:image:type" content=".*?" \/>/i, "")
@@ -393,11 +496,41 @@ async function startServer() {
       output = output.replace(/\s*<link rel="canonical" href=".*?" \/>/i, "");
     }
     if (output.includes('<div id="root"></div>')) {
-      const ssrShell = `<header role="banner"><a href="/"><img src="/logo.png" alt="UPCOS – UP Outsource Seva Nigam Logo" width="48" height="48" /><span>UP Outsource Seva Nigam (UPCOS)</span></a><nav aria-label="Primary Navigation"><a href="/">Home</a> | <a href="/news">News</a> | <a href="/shasanadesh">Gov Orders</a> | <a href="/departments">Departments</a> | <a href="/employee-hub">Employee Hub</a> | <a href="/about-us">About Us</a> | <a href="/contact-us">Contact Us</a></nav></header><main><h1>${safeTitle}</h1><p>Author: <strong>${safeAuthor}</strong> | Published: <time datetime="${pubDateIso}">${pubDateShort}</time></p><img src="${safeImg}" alt="${safeTitle}" width="1200" height="675" /><p>${safeDesc}</p></main><footer role="contentinfo"><p><a href="https://www.facebook.com/people/UP-outsource-Seva-Nigam-News-and-Information/61580301641301/" target="_blank" rel="noopener noreferrer me">Facebook</a> | <a href="https://x.com/UPOutsource" target="_blank" rel="noopener noreferrer me">X (Twitter)</a> | <a href="https://t.me/UPOutsource" target="_blank" rel="noopener noreferrer me">Telegram</a> | <a href="https://www.youtube.com/@UPOutsource" target="_blank" rel="noopener noreferrer me">YouTube</a> | <a href="https://www.instagram.com/upoutsource" target="_blank" rel="noopener noreferrer me">Instagram</a></p><p><a href="/privacy-policy">Privacy Policy</a> | <a href="/disclaimer">Disclaimer</a> | <a href="/terms-and-conditions">Terms</a> | <a href="/sitemap">Sitemap</a></p></footer>`;
+      const breadcrumbNav =
+        meta.breadcrumbs.length > 1
+          ? `<nav aria-label="Breadcrumb">${meta.breadcrumbs
+              .map((c, idx) =>
+                idx === meta.breadcrumbs.length - 1
+                  ? `<span>${escapeAttr(c.name)}</span>`
+                  : `<a href="${escapeAttr(c.url.replace(origin, "") || "/")}">${escapeAttr(c.name)}</a>`
+              )
+              .join(" &rsaquo; ")}</nav>`
+          : "";
+      const ssrShell = `<header role="banner"><a href="/"><img src="/logo.png" alt="UPCOS – UP Outsource Seva Nigam Logo" width="48" height="48" /><span>UPCOS – UP Outsource Seva Nigam</span></a><nav aria-label="Primary Navigation"><a href="/">Home</a> | <a href="/news">News</a> | <a href="/shasanadesh">Gov Orders</a> | <a href="/departments">Departments</a> | <a href="/employee-hub">Employee Hub</a> | <a href="/about-us">About Us</a> | <a href="/contact-us">Contact Us</a></nav></header>${breadcrumbNav}<main><h1>${safeTitle}</h1><p>${safeDesc}</p><p>Author: <strong>${safeAuthor}</strong> | Published: <time datetime="${pubDateIso}">${pubDateShort}</time></p><img src="${safeImg}" alt="${safeTitle}" width="1200" height="675" /></main><footer role="contentinfo"><p><a href="https://www.facebook.com/people/UP-outsource-Seva-Nigam-News-and-Information/61580301641301/" target="_blank" rel="noopener noreferrer me">Facebook</a> | <a href="https://x.com/UPOutsource" target="_blank" rel="noopener noreferrer me">X (Twitter)</a> | <a href="https://t.me/UPOutsource" target="_blank" rel="noopener noreferrer me">Telegram</a> | <a href="https://www.youtube.com/@UPOutsource" target="_blank" rel="noopener noreferrer me">YouTube</a> | <a href="https://www.instagram.com/upoutsource" target="_blank" rel="noopener noreferrer me">Instagram</a></p><p><a href="/privacy-policy">Privacy Policy</a> | <a href="/disclaimer">Disclaimer</a> | <a href="/terms-and-conditions">Terms</a> | <a href="/sitemap">Sitemap</a></p></footer>`;
       output = output.replace('<div id="root"></div>', `<div id="root">${ssrShell}</div>`);
     }
     return output;
   };
+
+  const legacyDeptSlugs = new Set([
+    "social-welfare",
+    "health",
+    "education",
+    "panchayati-raj",
+    "urban-dev",
+    "energy-uppcl",
+    "women-child",
+    "revenue",
+    "police-home",
+    "transport"
+  ]);
+  app.use((req, res, next) => {
+    const clean = req.path.replace(/\/+$/, "").replace(/^\//, "");
+    if ((req.method === "GET" || req.method === "HEAD") && legacyDeptSlugs.has(clean)) {
+      return res.redirect(301, `/departments/${clean}`);
+    }
+    next();
+  });
 
   // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {

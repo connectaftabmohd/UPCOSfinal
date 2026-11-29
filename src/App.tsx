@@ -172,8 +172,9 @@ function ArticleRouteWrapper({
               author: [{ '@type': 'Person', name: article.author, url: getCanonicalUrl('/about-us') }],
               publisher: {
                 '@type': 'NewsMediaOrganization',
-                name: 'UPCOS – UP Outsource Seva Nigam News & Information',
-                url: 'https://upcos.netlify.app',
+                '@id': 'https://upcos.netlify.app/#organization',
+                name: 'UPCOS – UP Outsource Seva Nigam',
+                url: 'https://upcos.netlify.app/',
                 logo: {
                   '@type': 'ImageObject',
                   url: getCanonicalUrl('/logo.png'),
@@ -189,13 +190,13 @@ function ArticleRouteWrapper({
                 {
                   '@type': 'ListItem',
                   position: 1,
-                  name: 'Home',
+                  name: 'UPCOS',
                   item: 'https://upcos.netlify.app/'
                 },
                 {
                   '@type': 'ListItem',
                   position: 2,
-                  name: 'News',
+                  name: 'ताज़ा खबरें (News)',
                   item: 'https://upcos.netlify.app/news'
                 },
                 {
@@ -265,15 +266,16 @@ function OrderRouteWrapper({
               url: orderUrl,
               publisher: {
                 '@type': 'Organization',
-                name: 'UP Outsource Seva Nigam',
-                url: 'https://upcos.netlify.app'
+                '@id': 'https://upcos.netlify.app/#organization',
+                name: 'UPCOS – UP Outsource Seva Nigam',
+                url: 'https://upcos.netlify.app/'
               }
             },
             {
               '@type': 'BreadcrumbList',
               itemListElement: [
-                { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://upcos.netlify.app/' },
-                { '@type': 'ListItem', position: 2, name: 'Shasanadesh', item: 'https://upcos.netlify.app/shasanadesh' },
+                { '@type': 'ListItem', position: 1, name: 'UPCOS', item: 'https://upcos.netlify.app/' },
+                { '@type': 'ListItem', position: 2, name: 'शासनादेश (Shasanadesh)', item: 'https://upcos.netlify.app/shasanadesh' },
                 { '@type': 'ListItem', position: 3, name: order.orderNumber, item: orderUrl }
               ]
             }
@@ -346,8 +348,8 @@ function DepartmentRouteWrapper({
             {
               '@type': 'BreadcrumbList',
               itemListElement: [
-                { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://upcos.netlify.app/' },
-                { '@type': 'ListItem', position: 2, name: 'Departments', item: 'https://upcos.netlify.app/departments' },
+                { '@type': 'ListItem', position: 1, name: 'UPCOS', item: 'https://upcos.netlify.app/' },
+                { '@type': 'ListItem', position: 2, name: 'विभाग (Departments)', item: 'https://upcos.netlify.app/departments' },
                 { '@type': 'ListItem', position: 3, name: dept.name, item: deptUrl }
               ]
             },
@@ -718,7 +720,7 @@ function MainApp() {
     const makeBreadcrumbs = (label: string, pathStr: string) => ({
       '@type': 'BreadcrumbList',
       itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://upcos.netlify.app/' },
+        { '@type': 'ListItem', position: 1, name: 'UPCOS', item: 'https://upcos.netlify.app/' },
         { '@type': 'ListItem', position: 2, name: label, item: `https://upcos.netlify.app${pathStr}` }
       ]
     });
@@ -731,19 +733,61 @@ function MainApp() {
       updatePageSEO({
         title: isEn
           ? 'UPCOS – UP Outsource Seva Nigam Portal | News, Shasanadesh & Jobs'
-          : 'UPCOS – उत्तर प्रदेश आउटसोर्स सेवा मंच | समाचार, शासनादेश एवं सेवायोजन भर्ती',
+          : 'उत्तर प्रदेश आउटसोर्स सेवा निगम समाचार (UPCOS) – शासनादेश एवं भर्ती पोर्टल',
         description: isEn
           ? 'Independent information and awareness portal for outsourced and contractual workers across Uttar Pradesh government departments.'
-          : 'उत्तर प्रदेश राज्य सरकार के विभिन्न विभागों में कार्यरत आउटसोर्स एवं संविदा कर्मचारियों के लिए आधिकारिक समाचार, सेवायोजन भर्ती, शासनादेश, न्यूनतम वेतन और सेवा संबंधी जानकारी का प्रमुख स्वतंत्र मंच।',
+          : 'उत्तर प्रदेश आउटसोर्स सेवा निगम (UPCOS) समाचार एवं कर्मचारी पोर्टल — शासनादेश, सेवायोजन भर्ती, मानदेय अपडेट और ईपीएफ-ईएसआई जानकारी का स्वतंत्र मंच।',
         canonicalUrl: homeUrl,
         structuredData: {
           '@context': 'https://schema.org',
           '@graph': [
             {
               '@type': 'CollectionPage',
-              name: 'UPCOS – UP Outsource Seva Nigam News & Job Updates',
+              name: 'उत्तर प्रदेश आउटसोर्स सेवा निगम समाचार (UPCOS) – शासनादेश एवं भर्ती पोर्टल',
               url: homeUrl,
               inLanguage: 'hi-IN'
+            },
+            {
+              '@type': 'SiteNavigationElement',
+              '@id': `${homeUrl}#nav-shasanadesh`,
+              name: 'शासनादेश',
+              description: 'उत्तर प्रदेश शासन के आउटसोर्सिंग एवं संविदा कर्मचारियों संबंधी आधिकारिक शासनादेश व परिपत्र।',
+              url: getCanonicalUrl('/shasanadesh')
+            },
+            {
+              '@type': 'SiteNavigationElement',
+              '@id': `${homeUrl}#nav-news`,
+              name: 'नवीन सूचनाएं एवं ताज़ा खबरें',
+              description: 'उत्तर प्रदेश के सरकारी विभागों में आउटसोर्सिंग मानदेय, भर्ती और सेवा नियमों की ताज़ा सूचनाएं।',
+              url: getCanonicalUrl('/news')
+            },
+            {
+              '@type': 'SiteNavigationElement',
+              '@id': `${homeUrl}#nav-departments`,
+              name: 'विभागवार सूचना',
+              description: 'चिकित्सा, शिक्षा, पंचायती राज, समाज कल्याण व ऊर्जा सहित प्रमुख विभागों के आउटसोर्स आदेश।',
+              url: getCanonicalUrl('/departments')
+            },
+            {
+              '@type': 'SiteNavigationElement',
+              '@id': `${homeUrl}#nav-employee-hub`,
+              name: 'कर्मचारी केंद्र एवं पूछताछ',
+              description: 'वेतन श्रेणियां, ईपीएफ-ईएसआई कैलकुलेटर, अवकाश नियम और सामान्य प्रश्नों के उत्तर।',
+              url: getCanonicalUrl('/employee-hub')
+            },
+            {
+              '@type': 'SiteNavigationElement',
+              '@id': `${homeUrl}#nav-community`,
+              name: 'कर्मचारी संवाद व लॉगिन',
+              description: 'यूपी के 75 जनपदों के आउटसोर्स कर्मचारियों का लॉगिन, प्रोफाइल एवं आपसी संवाद मंच।',
+              url: getCanonicalUrl('/employee-community')
+            },
+            {
+              '@type': 'SiteNavigationElement',
+              '@id': `${homeUrl}#nav-contact`,
+              name: 'हमसे संपर्क करें',
+              description: 'UPCOS संपादकीय टीम से संपर्क करें, शासनादेश सत्यापन अनुरोध या सुझाव भेजें।',
+              url: getCanonicalUrl('/contact-us')
             },
             homeFaqSchema,
             ...activeJobPostings
@@ -940,20 +984,7 @@ function MainApp() {
     }
     };
 
-    let idleSeoId: number | undefined;
-    let timerSeoId: number | undefined;
-    const win = typeof window !== 'undefined' ? window : undefined;
-    if (win && 'requestIdleCallback' in win) {
-      idleSeoId = (win as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback(applyRouteSeo, { timeout: 800 });
-    } else if (win) {
-      timerSeoId = win.setTimeout(applyRouteSeo, 50);
-    }
-    return () => {
-      if (idleSeoId && win && 'cancelIdleCallback' in win) {
-        (win as Window & { cancelIdleCallback: (id: number) => void }).cancelIdleCallback(idleSeoId);
-      }
-      if (timerSeoId && win) win.clearTimeout(timerSeoId);
-    };
+    applyRouteSeo();
   }, [location.pathname, language, faqs, news]);
 
   const featuredNews = useMemo(
