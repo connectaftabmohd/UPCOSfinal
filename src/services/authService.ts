@@ -105,24 +105,52 @@ const STORAGE_KEY_SAVED_CREDS = 'uposn_saved_login_credentials';
 const LEGACY_TOKEN_KEY = 'uposn_auth_token';
 const LEGACY_USERS_KEY = 'up_portal_registered_users';
 
-// Hold Bearer / Supabase access token strictly in JS memory (never localStorage/sessionStorage)
+// Public client-safe Supabase project URL & publishable key (secrets remain strictly server-side)
+const PUBLIC_SUPABASE_URL = 'https://yvnwigshvsmydurfygec.supabase.co';
+const PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_CCX4zFLcr9Jp_KFCETsyJQ_65wintx0';
+
+// Hold server HMAC Bearer token in JS memory
 let inMemoryAuthToken: string | null = null;
 
-// In-memory storage adapter for @supabase/supabase-js so JWTs never touch localStorage/sessionStorage
+// Browser storage adapter for @supabase/supabase-js (falls back to memory in non-browser/SSR contexts)
 const supabaseMemoryStore = new Map<string, string>();
-const memoryStorageAdapter = {
-  getItem: (key: string): string | null => supabaseMemoryStore.get(key) ?? null,
+const supabaseStorageAdapter = {
+  getItem: (key: string): string | null => {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        return window.localStorage.getItem(key);
+      }
+    } catch {
+      // Ignored (private browsing / restricted iframe)
+    }
+    return supabaseMemoryStore.get(key) ?? null;
+  },
   setItem: (key: string, value: string): void => {
     supabaseMemoryStore.set(key, value);
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(key, value);
+      }
+    } catch {
+      // Ignored
+    }
   },
   removeItem: (key: string): void => {
     supabaseMemoryStore.delete(key);
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.removeItem(key);
+      }
+    } catch {
+      // Ignored
+    }
   }
 };
 
 let supabaseClient: SupabaseClient | null = null;
 let supabaseConfigCache: { url: string; anonKey: string } | null = null;
 let authStateListenerBound = false;
+let pendingPasswordRecovery = false;
 
 // Clean up any legacy insecure storage keys on module init
 try {
@@ -134,7 +162,9 @@ try {
 }
 
 type AuthListener = (user: UserProfile | null) => void;
+type RecoveryListener = () => void;
 const listeners: Set<AuthListener> = new Set();
+const recoveryListeners: Set<RecoveryListener> = new Set();
 
 function notifyListeners(user: UserProfile | null) {
   listeners.forEach((fn) => {
@@ -142,6 +172,17 @@ function notifyListeners(user: UserProfile | null) {
       fn(user);
     } catch (e) {
       console.error('Auth listener error:', e);
+    }
+  });
+}
+
+function notifyRecoveryListeners() {
+  pendingPasswordRecovery = true;
+  recoveryListeners.forEach((fn) => {
+    try {
+      fn();
+    } catch (e) {
+      console.error('Recovery listener error:', e);
     }
   });
 }
@@ -161,8 +202,8 @@ function saveUserProfile(user: UserProfile | null) {
 
 function getBuildTimeSupabaseConfig(): { url: string; anonKey: string } | null {
   const viteEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-  const url = (viteEnv?.VITE_SUPABASE_URL || '').trim();
-  const anonKey = (viteEnv?.VITE_SUPABASE_ANON_KEY || '').trim();
+  const url = (viteEnv?.VITE_SUPABASE_URL || PUBLIC_SUPABASE_URL).trim();
+  const anonKey = (viteEnv?.VITE_SUPABASE_ANON_KEY || PUBLIC_SUPABASE_PUBLISHABLE_KEY).trim();
   if (!url || !anonKey) return null;
   return { url, anonKey };
 }
@@ -197,7 +238,7 @@ function initSupabaseClientFromConfig(config: { url: string; anonKey: string } |
 
   supabaseClient = createClient(config.url, config.anonKey, {
     auth: {
-      storage: memoryStorageAdapter,
+      storage: supabaseStorageAdapter,
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: typeof window !== 'undefined'
@@ -207,6 +248,14 @@ function initSupabaseClientFromConfig(config: { url: string; anonKey: string } |
   if (!authStateListenerBound) {
     authStateListenerBound = true;
     supabaseClient.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        if (session?.access_token) {
+          authService.setAuthToken(session.access_token);
+        }
+        notifyRecoveryListeners();
+        return;
+      }
+
       if (event === 'SIGNED_OUT') {
         const current = authService.getCurrentUser();
         if (current && !current.isAdmin) {
@@ -559,6 +608,8 @@ export const authService = {
       return { success: false, error: 'कृपया पंजीकृत मोबाइल नंबर या ईमेल दर्ज करें।' };
     }
 
+    let supabaseAuthErrorMsg: string | null = null;
+
     // Primary Supabase Auth flow for email + password user login
     if (cleanId.includes('@')) {
       const client = await ensureSupabaseClient();
@@ -584,11 +635,14 @@ export const authService = {
             return { success: true, user: userProfile };
           }
 
-          if (error && !error.message.toLowerCase().includes('invalid login credentials')) {
-            return {
-              success: false,
-              error: mapSupabaseAuthError(error.message)
-            };
+          if (error) {
+            if (!error.message.toLowerCase().includes('invalid login credentials')) {
+              return {
+                success: false,
+                error: mapSupabaseAuthError(error.message)
+              };
+            }
+            supabaseAuthErrorMsg = mapSupabaseAuthError(error.message);
           }
         } catch {
           // Fall through to server auth endpoint for fallback check
@@ -606,11 +660,18 @@ export const authService = {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
+        if (supabaseAuthErrorMsg && data.notRegistered) {
+          return {
+            success: false,
+            notRegistered: true,
+            error: supabaseAuthErrorMsg
+          };
+        }
         return {
           success: false,
           notRegistered: Boolean(data.notRegistered),
           needsSetup: Boolean(data.needsSetup),
-          error: data.error || 'लॉगिन विफल रहा।'
+          error: data.error || supabaseAuthErrorMsg || 'लॉगिन विफल रहा।'
         };
       }
 
@@ -619,7 +680,11 @@ export const authService = {
       notifyListeners(data.user);
       return { success: true, user: data.user };
     } catch {
-      return { success: false, error: 'प्रमाणीकरण सर्वर से संपर्क नहीं हो सका।' };
+      return {
+        success: false,
+        notRegistered: Boolean(supabaseAuthErrorMsg),
+        error: supabaseAuthErrorMsg || 'प्रमाणीकरण सर्वर से संपर्क नहीं हो सका।'
+      };
     }
   },
 
@@ -635,6 +700,7 @@ export const authService = {
     success: boolean;
     user?: UserProfile;
     error?: string;
+    message?: string;
     requiresEmailConfirmation?: boolean;
   }> {
     const cleanEmail = userData.email?.trim().toLowerCase();
@@ -663,10 +729,14 @@ export const authService = {
             joinedDate: 'हाल ही में'
           };
 
+          const emailRedirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
           const { data, error } = await client.auth.signUp({
             email: cleanEmail,
             password: cleanPassword,
-            options: { data: metadata }
+            options: {
+              data: metadata,
+              emailRedirectTo
+            }
           });
 
           if (error) {
@@ -715,7 +785,7 @@ export const authService = {
             return {
               success: false,
               requiresEmailConfirmation: true,
-              error:
+              message:
                 'पंजीकरण सफल रहा! कृपया अपने ईमेल इनबॉक्स में भेजे गए सत्यापन लिंक की पुष्टि करें और फिर लॉगिन करें।'
             };
           }
@@ -904,6 +974,52 @@ export const authService = {
     } catch {
       return { success: false, message: 'पासवर्ड रीसेट अनुरोध विफल रहा।' };
     }
+  },
+
+  async completePasswordRecovery(newPassword: string): Promise<{ success: boolean; error?: string }> {
+    const cleanPass = newPassword.trim();
+    if (cleanPass.length < 6) {
+      return { success: false, error: 'नया पासवर्ड कम से कम 6 अक्षरों/अंकों का होना चाहिए।' };
+    }
+    const client = await ensureSupabaseClient();
+    if (!client) {
+      return { success: false, error: 'Supabase सेवा उपलब्ध नहीं है।' };
+    }
+    try {
+      const { data, error } = await client.auth.updateUser({ password: cleanPass });
+      if (error) {
+        return { success: false, error: mapSupabaseAuthError(error.message) };
+      }
+      pendingPasswordRecovery = false;
+      if (data?.user) {
+        const mapped = mapSupabaseUserToProfile(data.user, this.getCurrentUser());
+        saveUserProfile(mapped);
+        notifyListeners(mapped);
+      }
+      return { success: true };
+    } catch {
+      return { success: false, error: 'पासवर्ड अपडेट करने में त्रुटि हुई।' };
+    }
+  },
+
+  consumePendingPasswordRecovery(): boolean {
+    const val = pendingPasswordRecovery;
+    pendingPasswordRecovery = false;
+    return val;
+  },
+
+  subscribePasswordRecovery(listener: RecoveryListener): () => void {
+    recoveryListeners.add(listener);
+    if (pendingPasswordRecovery) {
+      try {
+        listener();
+      } catch {
+        // Ignored
+      }
+    }
+    return () => {
+      recoveryListeners.delete(listener);
+    };
   },
 
   async resetPasswordWithOtp(

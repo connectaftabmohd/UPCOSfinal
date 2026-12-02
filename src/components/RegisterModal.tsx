@@ -132,7 +132,8 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
         setLoading(false);
         authService.saveCredentials(cleanEmail, true);
         setSuccessMsg(
-          res.error ||
+          res.message ||
+            res.error ||
             'Registration successful! Please verify the confirmation link sent to your email before logging in.'
         );
       } else {
@@ -159,10 +160,22 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
       {successMsg && (
         <div
           role="status"
-          className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium flex items-start gap-2.5"
+          className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium space-y-2.5"
         >
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-          <span className="leading-relaxed">{successMsg}</span>
+          <div className="flex items-start gap-2.5">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            <span className="leading-relaxed">{successMsg}</span>
+          </div>
+          {!loading && (
+            <button
+              type="button"
+              onClick={() => onSwitchToLogin(email.trim() || mobile.trim())}
+              className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs inline-flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <span>Proceed to Login</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
       )}
 

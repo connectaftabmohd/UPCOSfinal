@@ -2,13 +2,13 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://upcos.netlify.app/</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/news</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.95</priority>
   </url>
@@ -20,19 +20,19 @@
   </url>
   <url>
     <loc>https://upcos.netlify.app/departments</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/employee-hub</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.95</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/employee-community</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.90</priority>
   </url>
@@ -98,9 +98,21 @@
   </url>
   <url>
     <loc>https://upcos.netlify.app/sitemap</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.60</priority>
+  </url>
+  <url>
+    <loc>https://upcos.netlify.app/news/up-vyavsayik-shiksha-barabanki-iti-instructor-plumber-welder-vacancy-2026</loc>
+    <lastmod>2026-12-02</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://upcos.netlify.app/news/up-divyangjan-sashaktikaran-vibhag-saharanpur-prosthetist-audiologist-technician-vacancy-2026</loc>
+    <lastmod>2026-12-02</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.95</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/news/up-state-handloom-corporation-kanpur-jsk-accountant-manager-vacancy-2026</loc>
@@ -112,24 +124,24 @@
     <loc>https://upcos.netlify.app/news/upbocw-district-coordinator-coordinator-outsourcing-vacancy-2026-426-posts</loc>
     <lastmod>2026-11-25</lastmod>
     <changefreq>daily</changefreq>
-    <priority>0.95</priority>
+    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/news/lucknow-kgmu-cancer-institute-outsourcing-bharti-2026-staff-nurse-lab-ecg-iti</loc>
     <lastmod>2026-11-24</lastmod>
     <changefreq>daily</changefreq>
-    <priority>0.95</priority>
+    <priority>0.85</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/news/cm-yogi-big-order-3-10-lakh-outsourcing-employees-increased-salary-on-time-2026</loc>
     <lastmod>2026-11-24</lastmod>
-    <changefreq>daily</changefreq>
+    <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/news/sant-kabir-nagar-basic-shiksha-vibhag-educator-instructor-vacancy-2026</loc>
     <lastmod>2026-11-21</lastmod>
-    <changefreq>daily</changefreq>
+    <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
@@ -284,61 +296,61 @@
   </url>
   <url>
     <loc>https://upcos.netlify.app/departments/health</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/departments/education</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/departments/panchayati-raj</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/departments/urban-dev</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/departments/energy-uppcl</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/departments/social-welfare</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/departments/women-child</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/departments/revenue</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/departments/police-home</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/departments/transport</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>

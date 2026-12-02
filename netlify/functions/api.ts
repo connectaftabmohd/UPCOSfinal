@@ -90,7 +90,12 @@ export const handler = async (event: any) => {
   const isHttps = xfProto === 'https';
 
   try {
-    const body = event.body ? JSON.parse(event.body) : {};
+    const rawBody = event.body
+      ? event.isBase64Encoded
+        ? Buffer.from(event.body, 'base64').toString('utf-8')
+        : event.body
+      : '';
+    const body = rawBody ? JSON.parse(rawBody) : {};
     const authReq = {
       body,
       headers: (event.headers || {}) as Record<string, string | string[] | undefined>,

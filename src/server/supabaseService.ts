@@ -16,9 +16,16 @@ import type { Department, FAQItem, GovernmentOrder, NewsItem } from '../types';
 let cachedAuthClient: SupabaseClient | null = null;
 let cachedDbClient: SupabaseClient | null = null;
 
+const PUBLIC_SUPABASE_URL = 'https://yvnwigshvsmydurfygec.supabase.co';
+const PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_CCX4zFLcr9Jp_KFCETsyJQ_65wintx0';
+
 function getSupabaseEnv() {
-  const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').trim();
-  const anonKey = (process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || '').trim();
+  const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || PUBLIC_SUPABASE_URL).trim();
+  const anonKey = (
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    PUBLIC_SUPABASE_PUBLISHABLE_KEY
+  ).trim();
   const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   return { url, anonKey, serviceKey };
 }

@@ -21,10 +21,21 @@ interface RateLimitRecord {
   resetAt: number;
 }
 
-// Runtime session signing secret (reads process.env with a per-process CSPRNG fallback)
-const SESSION_SIGNING_KEY =
-  (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim()) ||
-  crypto.randomBytes(32).toString('hex');
+// Runtime session signing secret (prefers SESSION_SECRET, then derives deterministically across serverless instances)
+function deriveRuntimeSigningKey(): string {
+  const explicit = process.env.SESSION_SECRET?.trim();
+  if (explicit) return explicit;
+  const seed =
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    process.env.SITE_ID?.trim() ||
+    process.env.NETLIFY_SITE_ID?.trim();
+  if (seed) {
+    return crypto.createHmac('sha256', seed).update('upcos-session-signing-v1').digest('hex');
+  }
+  return crypto.randomBytes(32).toString('hex');
+}
+
+const SESSION_SIGNING_KEY = deriveRuntimeSigningKey();
 
 // In-memory rate limits, OTP attempts, and single-use revocation / replay guards
 const activeOtps = new Map<string, OtpData>();

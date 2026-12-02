@@ -43,7 +43,7 @@ const AdminCMS = lazy(() => import('./components/AdminCMS').then((m) => ({ defau
 const CommunityFeedPage = lazy(() => import('./components/CommunityFeedPage').then((m) => ({ default: m.CommunityFeedPage })));
 const BloggerThemeExportModal = lazy(() => import('./components/BloggerThemeExportModal').then((m) => ({ default: m.BloggerThemeExportModal })));
 const SewayojanSyncModal = lazy(() => import('./components/SewayojanSyncModal').then((m) => ({ default: m.SewayojanSyncModal })));
-const AuthModal = lazy(() => import('./components/AuthModal').then((m) => ({ default: m.AuthModal })));
+import { AuthModal } from './components/AuthModal';
 const UserProfileModal = lazy(() => import('./components/UserProfileModal').then((m) => ({ default: m.UserProfileModal })));
 const AdminAccessModal = lazy(() => import('./components/AdminAccessModal').then((m) => ({ default: m.AdminAccessModal })));
 const NotFoundPage = lazy(() => import('./components/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
@@ -447,6 +447,7 @@ function MainApp() {
   const [isBloggerModalOpen, setIsBloggerModalOpen] = useState(false);
   const [isSewayojanModalOpen, setIsSewayojanModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isPasswordRecoveryMode, setIsPasswordRecoveryMode] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isAdminAccessModalOpen, setIsAdminAccessModalOpen] = useState(false);
   const { language, toggleLanguage } = useLanguage();
@@ -647,6 +648,12 @@ function MainApp() {
     let idleId: number | undefined;
     let timerId: number | undefined;
 
+    const hasAuthRedirectParams =
+      typeof window !== 'undefined' &&
+      (window.location.hash.includes('access_token=') ||
+        window.location.hash.includes('type=recovery') ||
+        window.location.search.includes('code='));
+
     const runDeferredInit = () => {
       authService.verifyServerSession().then((u) => {
         if (u) setCurrentUser(u);
@@ -660,7 +667,9 @@ function MainApp() {
     };
 
     const win = typeof window !== 'undefined' ? window : undefined;
-    if (win && 'requestIdleCallback' in win) {
+    if (hasAuthRedirectParams) {
+      runDeferredInit();
+    } else if (win && 'requestIdleCallback' in win) {
       idleId = (win as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback(runDeferredInit, { timeout: 1500 });
     } else if (win) {
       timerId = win.setTimeout(runDeferredInit, 600);
@@ -668,6 +677,11 @@ function MainApp() {
 
     const unsubAuth = authService.subscribe((u) => {
       setCurrentUser(u);
+    });
+
+    const unsubRecovery = authService.subscribePasswordRecovery(() => {
+      setIsPasswordRecoveryMode(true);
+      setIsAuthModalOpen(true);
     });
 
     // Keyboard shortcut for Admin Access: Ctrl+Shift+A or Cmd+Shift+A
@@ -707,6 +721,7 @@ function MainApp() {
       if (timerId && win) win.clearTimeout(timerId);
       if (cleanupSync) cleanupSync();
       unsubAuth();
+      unsubRecovery();
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('hashchange', checkAdminHash);
     };
@@ -1315,14 +1330,6 @@ function MainApp() {
         onSyncSuccess={refreshData}
       />
 
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
-        onSuccess={(user) => {
-          setCurrentUser(user);
-        }}
-      />
-
       <UserProfileModal
         isOpen={isProfileModalOpen}
         onClose={() => setIsProfileModalOpen(false)}
@@ -1333,6 +1340,18 @@ function MainApp() {
         onNavigate={handleNavigate}
       />
       </Suspense>
+
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        recoveryMode={isPasswordRecoveryMode}
+        onClose={() => {
+          setIsAuthModalOpen(false);
+          setIsPasswordRecoveryMode(false);
+        }}
+        onSuccess={(user) => {
+          setCurrentUser(user);
+        }}
+      />
 
       <MobileBottomNav
         currentView={currentView}

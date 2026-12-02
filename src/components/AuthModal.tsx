@@ -12,19 +12,21 @@ interface AuthModalProps {
   onClose: () => void;
   onSuccess?: (user: UserProfile) => void;
   initialTab?: 'login' | 'register' | 'forgot';
+  recoveryMode?: boolean;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen,
   onClose,
   onSuccess,
-  initialTab = 'login'
+  initialTab = 'login',
+  recoveryMode = false
 }) => {
   const [activeView, setActiveView] = useState<'login' | 'register' | 'forgot'>(initialTab);
   const [sharedIdentifier, setSharedIdentifier] = useState('');
   const [needsAdminSetup, setNeedsAdminSetup] = useState(false);
   const [otpConfigured, setOtpConfigured] = useState(false);
-  const [supabaseAuthConfigured, setSupabaseAuthConfigured] = useState(false);
+  const [supabaseAuthConfigured, setSupabaseAuthConfigured] = useState(true);
 
   const dialogRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
@@ -35,7 +37,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (!isOpen) return;
 
     previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
-    setActiveView(initialTab);
+    setActiveView(recoveryMode ? 'forgot' : initialTab);
 
     authService
       .getAdminStatus()
@@ -61,7 +63,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     const focusTimer = setTimeout(() => {
       const firstInput = dialogRef.current?.querySelector<HTMLElement>(
-        'input:not([disabled]), button:not([disabled]), select:not([disabled])'
+        'input:not([disabled]), select:not([disabled]), textarea:not([disabled])'
       );
       if (firstInput) {
         firstInput.focus();
@@ -76,7 +78,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       document.body.style.overflow = previousOverflow;
       previouslyFocusedRef.current?.focus?.();
     };
-  }, [isOpen, initialTab]);
+  }, [isOpen, initialTab, recoveryMode]);
 
   if (!isOpen) return null;
 
@@ -87,7 +89,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-modal-fade"
+      className="fixed inset-0 z-[70] bg-slate-950/60 backdrop-blur-sm flex items-start sm:items-center justify-center p-3 sm:p-5 overflow-y-auto animate-modal-fade"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
@@ -215,6 +217,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {activeView === 'forgot' && (
             <ForgotPassword
               initialIdentifier={sharedIdentifier}
+              recoveryMode={recoveryMode}
               onBackToLogin={(prefill) => {
                 if (prefill !== undefined) setSharedIdentifier(prefill);
                 setActiveView('login');

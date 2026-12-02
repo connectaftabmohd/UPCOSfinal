@@ -17,6 +17,7 @@ import { authService } from '../services/authService';
 
 interface ForgotPasswordProps {
   initialIdentifier?: string;
+  recoveryMode?: boolean;
   onBackToLogin: (prefillId?: string) => void;
 }
 
@@ -25,10 +26,13 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
   initialIdentifier = '',
+  recoveryMode = false,
   onBackToLogin
 }) => {
   const [identifier, setIdentifier] = useState(initialIdentifier);
-  const [step, setStep] = useState<'identify' | 'otp' | 'email-sent' | 'done'>('identify');
+  const [step, setStep] = useState<'identify' | 'otp' | 'recovery' | 'email-sent' | 'done'>(
+    recoveryMode ? 'recovery' : 'identify'
+  );
   const [otp, setOtp] = useState('');
   const [otpChallenge, setOtpChallenge] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -46,6 +50,13 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
       setIdentifier(initialIdentifier);
     }
   }, [initialIdentifier]);
+
+  useEffect(() => {
+    if (recoveryMode) {
+      setStep('recovery');
+      setErrorMsg('');
+    }
+  }, [recoveryMode]);
 
   useEffect(() => {
     if (step !== 'otp' || resendCountdown <= 0) return;
@@ -183,6 +194,35 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
     } catch {
       setLoading(false);
       setErrorMsg('Unable to reset password. Please try again.');
+    }
+  };
+
+  const handleCompleteEmailRecovery = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+
+    if (!newPassword.trim() || newPassword.trim().length < 6) {
+      setErrorMsg('New password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword.trim() !== confirmPassword.trim()) {
+      setErrorMsg('Passwords do not match.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await authService.completePasswordRecovery(newPassword.trim());
+      setLoading(false);
+      if (!res.success) {
+        setErrorMsg(res.error || 'Unable to update password.');
+        return;
+      }
+      setSuccessMsg('Password updated successfully! Your account is ready to use.');
+      setStep('done');
+    } catch {
+      setLoading(false);
+      setErrorMsg('Unable to update password. Please try again.');
     }
   };
 
@@ -383,6 +423,90 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
               <span>{resendCountdown > 0 ? `Resend OTP (${resendCountdown}s)` : 'Resend OTP'}</span>
             </button>
           </div>
+        </form>
+      )}
+
+      {step === 'recovery' && (
+        <form onSubmit={handleCompleteEmailRecovery} noValidate className="space-y-4">
+          <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-950">
+            Create a new password (minimum 6 characters) for your verified account.
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="recovery-new-password" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                New Password
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <Lock className="w-4 h-4" />
+                </div>
+                <input
+                  id="recovery-new-password"
+                  type={showNewPassword ? 'text' : 'password'}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  autoComplete="new-password"
+                  placeholder="Min 6 characters"
+                  className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm text-slate-900 focus:border-blue-800 focus:ring-2 focus:ring-blue-900/15 outline-none transition"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword((p) => !p)}
+                  aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                  className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="recovery-confirm-password" className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Confirm Password
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                  <Lock className="w-4 h-4" />
+                </div>
+                <input
+                  id="recovery-confirm-password"
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  autoComplete="new-password"
+                  placeholder="Re-enter password"
+                  className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-sm text-slate-900 focus:border-blue-800 focus:ring-2 focus:ring-blue-900/15 outline-none transition"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((p) => !p)}
+                  aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                  className="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-blue-900 hover:bg-blue-950 text-white text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Updating Password...</span>
+              </>
+            ) : (
+              <>
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Save New Password</span>
+              </>
+            )}
+          </button>
         </form>
       )}
 
