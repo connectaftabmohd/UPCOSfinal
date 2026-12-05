@@ -448,8 +448,16 @@ export const Footer: React.FC<FooterProps> = ({
           <div>
             © 2026 UP Outsource Seva Nigam News &amp; Information. All Rights Reserved.
           </div>
-          <div className="flex items-center gap-3 text-slate-400">
+          <div className="flex flex-wrap items-center gap-3 text-slate-400">
             <span>{isEnglish ? 'Digital Empowerment • Objective Information' : 'डिजिटल सशक्तिकरण • निष्पक्ष सूचना'}</span>
+
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event('upcos-open-cookie-settings'))}
+              className="text-[11px] text-slate-400 hover:text-amber-300 underline transition cursor-pointer"
+            >
+              {isEnglish ? 'Cookie Settings' : 'कुकी प्राथमिकताएं (Cookies)'}
+            </button>
             
             <button
               onClick={onOpenAdminAccess}

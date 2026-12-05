@@ -273,6 +273,20 @@ export const GovOrderDetailPage: React.FC<GovOrderDetailPageProps> = ({
               </div>
             </div>
 
+            {/* Detailed Analysis & Employee Applicability */}
+            {order.fullText && (
+              <div>
+                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3">
+                  विस्तृत संपादकीय विश्लेषण एवं कार्मिक प्रभाव (Detailed Editorial Analysis):
+                </h3>
+                <div className="bg-slate-50/70 rounded-xl border border-slate-200/80 p-4 sm:p-5 space-y-3 text-sm text-slate-800 leading-relaxed">
+                  {order.fullText.split('\n\n').map((para, pIdx) => (
+                    <p key={pIdx}>{para}</p>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Authentic Source Reference & Verification Disclaimer */}
             <div className="pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="text-xs text-slate-600 space-y-1 text-center sm:text-left">

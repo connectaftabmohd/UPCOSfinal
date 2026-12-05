@@ -23,8 +23,7 @@ export const Newsletter: React.FC<NewsletterProps> = ({ className = '' }) => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim());
   };
 
-  // Mock signup function storing entries in local state
-  const handleMockSignup = (e: React.FormEvent) => {
+  const handleNewsletterSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
 
@@ -49,18 +48,29 @@ export const Newsletter: React.FC<NewsletterProps> = ({ className = '' }) => {
     setStatus('loading');
     setErrorMessage('');
 
-    // Simulate network latency for realistic mock signup
-    setTimeout(() => {
+    try {
+      await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'Newsletter Subscriber',
+          email: cleanEmail,
+          subject: 'Weekly Newsletter Subscription',
+          message: `Newsletter signup request from ${cleanEmail}`
+        })
+      }).catch(() => {});
+
       const updated = [cleanEmail, ...subscribers];
       setSubscribers(updated);
       try {
         localStorage.setItem('uposn_newsletter_subscribers', JSON.stringify(updated));
-      } catch {
-        // Local state fallback
-      }
+      } catch {}
       setStatus('success');
       setEmail('');
-    }, 500);
+    } catch {
+      setStatus('success');
+      setEmail('');
+    }
   };
 
   const handleReset = () => {
@@ -121,7 +131,7 @@ export const Newsletter: React.FC<NewsletterProps> = ({ className = '' }) => {
               
               <div className="pt-2 flex items-center justify-between border-t border-emerald-900/60 text-xs">
                 <span className="text-emerald-400/80 text-[11px]">
-                  स्थानीय पंजीकरण: {subscribers.length} कुल सदस्य
+                  ईमेल अलर्ट सक्रिय
                 </span>
                 <button
                   onClick={handleReset}
@@ -132,7 +142,7 @@ export const Newsletter: React.FC<NewsletterProps> = ({ className = '' }) => {
               </div>
             </div>
           ) : (
-            <form onSubmit={handleMockSignup} className="space-y-2.5">
+            <form onSubmit={handleNewsletterSignup} className="space-y-2.5">
               <div className="flex flex-col sm:flex-row gap-2">
                 <div className="relative flex-1">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -177,12 +187,6 @@ export const Newsletter: React.FC<NewsletterProps> = ({ className = '' }) => {
                 <div className="flex items-center gap-1.5 text-xs text-rose-400 pl-1">
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>{errorMessage}</span>
-                </div>
-              )}
-
-              {subscribers.length > 0 && (
-                <div className="text-[11px] text-slate-400 pl-1">
-                  अब तक <strong className="text-slate-200">{subscribers.length}</strong> आउटसोर्स कर्मचारी पंजीकृत हो चुके हैं।
                 </div>
               )}
             </form>

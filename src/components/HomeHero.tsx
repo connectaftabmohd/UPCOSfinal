@@ -212,12 +212,12 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
               <ShieldAlert className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
               <div>
                 <span className="font-bold block">
-                  {isEnglish ? 'Verified Information Source:' : 'सत्यापित सूचना संदर्भ:'}
+                  {isEnglish ? 'Independent Source Verification:' : 'स्वतंत्र एवं स्रोत-सत्यापित सूचना:'}
                 </span>
                 <span>
                   {isEnglish
-                    ? 'Orders regarding outsourcing are verified via UP Government portals (UPCOS / shasanadesh.up.gov.in).'
-                    : 'आउटसोर्सिंग संबंधी विभागीय आदेश उत्तर प्रदेश शासन के आधिकारिक पोर्टल (UPCOS / shasanadesh.up.gov.in) द्वारा सत्यापित होते हैं।'}
+                    ? 'UPCOS is an independent news & info portal (not a UP Government website). Orders are cross-checked with shasanadesh.up.gov.in & sewayojan.up.nic.in.'
+                    : 'UPCOS एक स्वतंत्र सूचना पोर्टल है (सरकारी वेबसाइट नहीं)। समस्त आदेश shasanadesh.up.gov.in व sewayojan.up.nic.in से सत्यापित किए जाते हैं।'}
                 </span>
               </div>
             </div>

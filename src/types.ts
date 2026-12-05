@@ -66,6 +66,7 @@ export interface GovernmentOrder {
   category: string;
   summary: string;
   keyPoints: string[];
+  fullText?: string;
   officialSource: string;
   officialSourceUrl: string;
   pdfUrl?: string;

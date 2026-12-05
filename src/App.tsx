@@ -30,6 +30,7 @@ import { SourceReferenceBox } from './components/SourceReferenceBox';
 import { Footer } from './components/Footer';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { AdPlacement } from './components/AdPlacement';
+import { CookieConsentBanner } from './components/CookieConsentBanner';
 
 // Pages & Modals (Lazy-loaded to reduce initial main-thread parse/FID)
 const SearchModal = lazy(() => import('./components/SearchModal').then((m) => ({ default: m.SearchModal })));
@@ -1367,6 +1368,8 @@ function MainApp() {
         onOpenAuthModal={() => setIsAuthModalOpen(true)}
         currentUser={currentUser}
       />
+
+      <CookieConsentBanner onNavigate={handleNavigate} />
     </div>
   );
 }

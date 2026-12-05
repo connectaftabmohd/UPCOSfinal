@@ -12,6 +12,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { PageView } from '../types';
+import { useLanguage } from '../context/LanguageContext';
 
 interface WhyJoinSectionProps {
   onNavigate: (view: PageView) => void;
@@ -20,8 +21,10 @@ interface WhyJoinSectionProps {
 
 interface FeatureCard {
   id: string;
-  title: string;
-  description: string;
+  titleHi: string;
+  titleEn: string;
+  descriptionHi: string;
+  descriptionEn: string;
   icon: React.ComponentType<{ className?: string }>;
   iconBg: string;
   action: (props: WhyJoinSectionProps) => void;
@@ -40,72 +43,90 @@ const scrollToFeedOrNavigate = (props: WhyJoinSectionProps, category?: 'general'
 const features: FeatureCard[] = [
   {
     id: 'colleagues',
-    title: 'Connect with Colleagues',
-    description: 'Communicate directly with contractual and outsourced staff across government offices and departments.',
+    titleHi: 'साथी कर्मचारियों से जुड़ें',
+    titleEn: 'Connect with Colleagues',
+    descriptionHi: 'प्रदेश के विभिन्न कार्यालयों व विभागों में कार्यरत आउटसोर्स और संविदा साथियों से सीधे संवाद करें।',
+    descriptionEn: 'Communicate directly with contractual and outsourced staff across government offices and departments.',
     icon: Users,
     iconBg: 'bg-blue-600',
     action: (props) => scrollToFeedOrNavigate(props, 'general')
   },
   {
     id: 'departments',
-    title: 'Share Departmental Updates',
-    description: 'Stay updated with department-specific notices, roster rules and circulars instantly.',
+    titleHi: 'विभागीय सूचनाएं व परिपत्र',
+    titleEn: 'Share Departmental Updates',
+    descriptionHi: 'अपने विभाग की नवीनतम सूचनाएं, रोस्टर नियम, मानदेय अपडेट एवं आदेश तुरंत प्राप्त करें।',
+    descriptionEn: 'Stay updated with department-specific notices, roster rules and circulars instantly.',
     icon: Building2,
     iconBg: 'bg-[#ea580c]',
     action: (props) => props.onNavigate({ type: 'departments' })
   },
   {
     id: 'districts',
-    title: '75 District Communities',
-    description: 'Dedicated district forums from Lucknow, Kanpur, Prayagraj, Varanasi to Ballia.',
+    titleHi: '75 जनपदों का संवाद मंच',
+    titleEn: '75 District Communities',
+    descriptionHi: 'लखनऊ, कानपुर, प्रयागराज, वाराणसी से लेकर बलिया तक सभी 75 जिलों के समर्पित फोरम।',
+    descriptionEn: 'Dedicated district forums from Lucknow, Kanpur, Prayagraj, Varanasi to Ballia.',
     icon: MapPin,
     iconBg: 'bg-teal-600',
     action: (props) => scrollToFeedOrNavigate(props)
   },
   {
     id: 'qa',
-    title: 'Ask Questions & Get Answers',
-    description: 'Get peer advice on delayed salary, EPF/ESI queries, leave rules and agency grievances.',
+    titleHi: 'सवाल पूछें व मार्गदर्शन पाएं',
+    titleEn: 'Ask Questions & Get Answers',
+    descriptionHi: 'वेतन में देरी, EPF/ESI कटौती, अवकाश नियम एवं एजेंसी समस्याओं पर सटीक मार्गदर्शन पाएं।',
+    descriptionEn: 'Get peer advice on delayed salary, EPF/ESI queries, leave rules and agency grievances.',
     icon: HelpCircle,
-    iconBg: 'bg-[#a21caf]', // magenta/fuchsia
+    iconBg: 'bg-[#a21caf]',
     action: (props) => scrollToFeedOrNavigate(props, 'issue')
   },
   {
     id: 'jobs',
-    title: 'Jobs & Opportunities',
-    description: 'Track new outsourcing openings, skill certifications, and verified career resources.',
+    titleHi: 'सेवायोजन भर्ती एवं अवसर',
+    titleEn: 'Jobs & Opportunities',
+    descriptionHi: 'नई आउटसोर्सिंग भर्तियों, वेतन कैलकुलेटर और प्रमाणित करियर मार्गदर्शन से अपडेट रहें।',
+    descriptionEn: 'Track new outsourcing openings, skill certifications, and verified career resources.',
     icon: Briefcase,
     iconBg: 'bg-rose-600',
     action: (props) => props.onNavigate({ type: 'employee-hub' })
   },
   {
     id: 'documents',
-    title: 'Documents & Circulars',
-    description: 'Download official Govt Orders, grievance application templates, and court judgments.',
+    titleHi: 'शासनादेश व दस्तावेज संग्रह',
+    titleEn: 'Documents & Circulars',
+    descriptionHi: 'प्रमुख शासनादेशों का सार, शिकायत प्रार्थना पत्र प्रारूप और श्रम नियमों के संदर्भ पढ़ें।',
+    descriptionEn: 'Read official Govt Order summaries, grievance application templates, and labour rules.',
     icon: FileText,
     iconBg: 'bg-sky-600',
     action: (props) => props.onNavigate({ type: 'gov-orders' })
   },
   {
     id: 'digital-id',
-    title: 'Digital Employee Community ID',
-    description: 'Generate a sleek digital community ID card with photo, department, and live QR verification.',
+    titleHi: 'कम्युनिटी सदस्यता कार्ड',
+    titleEn: 'Community Member Card',
+    descriptionHi: 'फोटो, विभाग और जनपद विवरण के साथ अपना व्यक्तिगत कम्युनिटी सदस्य परिचय कार्ड बनाएं।',
+    descriptionEn: 'Generate your personal community member card with photo, department, and district details.',
     icon: CreditCard,
     iconBg: 'bg-amber-500',
     action: (props) => props.onOpenDigitalId()
   },
   {
     id: 'alerts',
-    title: 'Timely Alerts & Notices',
-    description: 'Never miss government notifications on minimum wages, holiday calendars, and bonuses.',
+    titleHi: 'समयबद्ध भर्ती व मानदेय अलर्ट',
+    titleEn: 'Timely Alerts & Notices',
+    descriptionHi: 'न्यूनतम वेतन संशोधन, अवकाश तालिका और सेवायोजन भर्तियों की अंतिम तिथि कभी न चूकें।',
+    descriptionEn: 'Never miss updates on minimum wages, holiday calendars, and recruitment deadlines.',
     icon: Bell,
     iconBg: 'bg-emerald-600',
     action: (props) => props.onNavigate({ type: 'news-list' })
   },
   {
     id: 'network',
-    title: 'Statewide Employee Network',
-    description: 'Full privacy controls ensure your phone number and private documents stay confidential.',
+    titleHi: 'सुरक्षित एवं गोपनीय मंच',
+    titleEn: 'Statewide Employee Network',
+    descriptionHi: 'कठोर गोपनीयता नियंत्रण आपकी निजी जानकारी और संपर्क विवरण को पूर्णतः सुरक्षित रखता है।',
+    descriptionEn: 'Strict privacy controls ensure your phone number and private details stay confidential.',
     icon: ShieldCheck,
     iconBg: 'bg-indigo-600',
     action: (props) => scrollToFeedOrNavigate(props)
@@ -113,6 +134,12 @@ const features: FeatureCard[] = [
 ];
 
 export const WhyJoinSection: React.FC<WhyJoinSectionProps> = (props) => {
+  let isEnglish = false;
+  try {
+    const langCtx = useLanguage();
+    isEnglish = langCtx.isEnglish;
+  } catch {}
+
   return (
     <section 
       id="why-join-uposn" 
@@ -121,15 +148,25 @@ export const WhyJoinSection: React.FC<WhyJoinSectionProps> = (props) => {
       <div className="w-full max-w-7xl 2xl:max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-4 sm:mb-6">
-          <h2 className="text-2xl sm:text-3xl md:text-[42px] font-bold font-['Newsreader','Playfair_Display',Georgia,serif] text-slate-900 tracking-tight leading-tight text-balance">
-            Why Join <span className="text-[#b85419]">Community</span> of UP Outsource Employees
+          <h2 className="text-2xl sm:text-3xl md:text-[38px] font-bold font-['Newsreader','Playfair_Display',Georgia,serif] text-slate-900 tracking-tight leading-tight text-balance">
+            {isEnglish ? (
+              <>
+                Why Join the <span className="text-[#b85419]">UPCOS Portal</span> &amp; Community
+              </>
+            ) : (
+              <>
+                यूपी आउटसोर्स <span className="text-[#b85419]">सूचना एवं संवाद मंच</span> की प्रमुख विशेषताएं
+              </>
+            )}
           </h2>
-          <p className="mt-2 text-xs sm:text-[13px] text-slate-500 leading-relaxed font-normal">
-            A secure, dedicated ecosystem built to address identity, queries, and advocacy for outsourcing employees.
+          <p className="mt-2 text-xs sm:text-[13px] text-slate-600 leading-relaxed font-normal">
+            {isEnglish
+              ? 'An independent, secure knowledge ecosystem built for clear guidance, official circulars, and peer support.'
+              : 'उत्तर प्रदेश के आउटसोर्स एवं संविदा कर्मियों के लिए सटीक मार्गदर्शन, शासनादेश विश्लेषण व आपसी सहयोग का स्वतंत्र डिजिटल केंद्र।'}
           </p>
         </div>
 
-        {/* Feature Cards Grid - Small Compact Size */}
+        {/* Feature Cards Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2.5 sm:gap-3">
           {features.map((feature) => {
             const Icon = feature.icon;
@@ -142,28 +179,24 @@ export const WhyJoinSection: React.FC<WhyJoinSectionProps> = (props) => {
               >
                 <div>
                   <div className="flex items-center gap-2.5 mb-2">
-                    {/* Compact Colored Icon Badge */}
                     <div 
                       className={`w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-white shadow-2xs shrink-0 group-hover:scale-105 transition-transform duration-150 ${feature.iconBg}`}
                     >
                       <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                     </div>
 
-                    {/* Feature Title */}
                     <h3 className="text-xs sm:text-[13px] font-bold text-slate-900 leading-snug group-hover:text-amber-800 transition-colors">
-                      {feature.title}
+                      {isEnglish ? feature.titleEn : feature.titleHi}
                     </h3>
                   </div>
 
-                  {/* Feature Description */}
-                  <p className="text-[11px] sm:text-xs text-slate-500 leading-relaxed line-clamp-2">
-                    {feature.description}
+                  <p className="text-[11px] sm:text-xs text-slate-600 leading-relaxed line-clamp-2">
+                    {isEnglish ? feature.descriptionEn : feature.descriptionHi}
                   </p>
                 </div>
 
-                {/* Subtle Interactive Action cue */}
-                <div className="mt-2.5 pt-1.5 border-t border-slate-100/80 flex items-center justify-between text-[10px] sm:text-[11px] font-semibold text-slate-400 group-hover:text-amber-700 transition-colors">
-                  <span>Explore</span>
+                <div className="mt-2.5 pt-1.5 border-t border-slate-100/80 flex items-center justify-between text-[10px] sm:text-[11px] font-semibold text-slate-500 group-hover:text-amber-700 transition-colors">
+                  <span>{isEnglish ? 'Explore' : 'विस्तार से देखें'}</span>
                   <ArrowRight className="w-3 h-3 -translate-x-0.5 group-hover:translate-x-0 transition-transform" />
                 </div>
               </div>
