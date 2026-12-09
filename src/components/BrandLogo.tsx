@@ -21,10 +21,11 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
         style={{ width: `${size}px`, height: `${size}px` }}
       >
         <img
-          src="/logo.png"
+          src="/logo-sm.webp"
           alt="UP Outsource Seva Nigam Logo"
           width={size}
           height={size}
+          decoding="async"
           referrerPolicy="no-referrer"
           className="w-full h-full object-cover rounded-full"
         />

@@ -3,9 +3,12 @@ import path from "path";
 import { createServer as createViteServer } from "vite";
 import dotenv from "dotenv";
 import {
+  handleAdminDeleteUser,
+  handleAdminGetUsers,
   handleAdminLogin,
   handleAdminSetup,
   handleAdminStatus,
+  handleAdminToggleUserVerification,
   handleAdminVerify,
   handleAuthLogin,
   handleAuthOtpLogin,
@@ -112,6 +115,13 @@ async function startServer() {
   app.post("/api/admin/setup", async (req, res) => sendAuthRes(res, await handleAdminSetup(toAuthReq(req))));
   app.post("/api/admin/login", async (req, res) => sendAuthRes(res, await handleAdminLogin(toAuthReq(req))));
   app.get("/api/admin/verify", (req, res) => sendAuthRes(res, handleAdminVerify(toAuthReq(req))));
+  app.get("/api/admin/users", async (req, res) => sendAuthRes(res, await handleAdminGetUsers(toAuthReq(req))));
+  app.post("/api/admin/users/verify", async (req, res) =>
+    sendAuthRes(res, await handleAdminToggleUserVerification(toAuthReq(req)))
+  );
+  app.post("/api/admin/users/delete", async (req, res) =>
+    sendAuthRes(res, await handleAdminDeleteUser(toAuthReq(req)))
+  );
   app.post("/api/admin/logout", (req, res) => sendAuthRes(res, handleLogout(toAuthReq(req))));
 
   // 2. Employee User Authentication Endpoints

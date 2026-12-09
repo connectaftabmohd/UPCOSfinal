@@ -88,6 +88,11 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
             <NewsThumbnail
               src={activeFeatured.featuredImage}
               alt={featuredTitle}
+              priority={true}
+              loading="eager"
+              thumbWidth={960}
+              width={960}
+              height={540}
               containerClassName="relative overflow-hidden cursor-pointer aspect-16/9 sm:aspect-21/9 lg:aspect-16/9 bg-slate-200"
               portraitContainerClassName="relative overflow-hidden cursor-pointer aspect-16/9 sm:aspect-21/9 lg:aspect-16/9 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 flex items-center justify-center p-2"
               landscapeImgClassName="w-full h-full object-cover object-top group-hover:scale-103 transition-transform duration-500"
@@ -178,6 +183,9 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
                     <NewsThumbnail
                       src={item.featuredImage}
                       alt={itemTitle}
+                      thumbWidth={240}
+                      width={80}
+                      height={80}
                       containerClassName="w-20 h-20 rounded-lg overflow-hidden shrink-0 border border-slate-200 bg-slate-100"
                       portraitContainerClassName="w-20 h-20 rounded-lg overflow-hidden shrink-0 border border-slate-200 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 flex items-center justify-center p-0.5"
                       landscapeImgClassName="w-full h-full object-cover"

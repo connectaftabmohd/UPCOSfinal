@@ -1,5 +1,12 @@
 import { createClient, SupabaseClient, User as SupabaseUser } from '@supabase/supabase-js';
-import { UserProfile } from '../types';
+import { AdminUserRecord, UserProfile } from '../types';
+import {
+  STORAGE_KEY_USER,
+  getInMemoryAuthToken,
+  setInMemoryAuthToken,
+  getStoredCurrentUser,
+  isAdminSessionUser
+} from './authSessionHelpers';
 
 export const UP_DISTRICTS = [
   'लखनऊ (Lucknow)',
@@ -100,7 +107,6 @@ export const UP_DEPARTMENTS = [
 const DEFAULT_AVATAR =
   'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80';
 
-const STORAGE_KEY_USER = 'up_portal_current_user';
 const STORAGE_KEY_SAVED_CREDS = 'uposn_saved_login_credentials';
 const LEGACY_TOKEN_KEY = 'uposn_auth_token';
 const LEGACY_USERS_KEY = 'up_portal_registered_users';
@@ -108,9 +114,6 @@ const LEGACY_USERS_KEY = 'up_portal_registered_users';
 // Public client-safe Supabase project URL & publishable key (secrets remain strictly server-side)
 const PUBLIC_SUPABASE_URL = 'https://yvnwigshvsmydurfygec.supabase.co';
 const PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_CCX4zFLcr9Jp_KFCETsyJQ_65wintx0';
-
-// Hold server HMAC Bearer token in JS memory
-let inMemoryAuthToken: string | null = null;
 
 // Browser storage adapter for @supabase/supabase-js (falls back to memory in non-browser/SSR contexts)
 const supabaseMemoryStore = new Map<string, string>();
@@ -412,23 +415,15 @@ export const authService = {
   },
 
   getCurrentUser(): UserProfile | null {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY_USER);
-      if (stored) {
-        return JSON.parse(stored);
-      }
-    } catch (e) {
-      console.error('Error reading auth state:', e);
-    }
-    return null;
+    return getStoredCurrentUser();
   },
 
   getAuthToken(): string | null {
-    return inMemoryAuthToken;
+    return getInMemoryAuthToken();
   },
 
   setAuthToken(token: string | null): void {
-    inMemoryAuthToken = token;
+    setInMemoryAuthToken(token);
   },
 
   async getAdminStatus(): Promise<{
@@ -588,9 +583,7 @@ export const authService = {
   },
 
   isAdminUser(user?: UserProfile | null): boolean {
-    const u = user || this.getCurrentUser();
-    if (!u) return false;
-    return Boolean(u.isAdmin && u.role === 'admin' && this.getAuthToken());
+    return isAdminSessionUser(user);
   },
 
   async login(
@@ -1277,6 +1270,86 @@ export const authService = {
     this.setAuthToken(null);
     saveUserProfile(null);
     notifyListeners(null);
+  },
+
+  async getAdminUsers(): Promise<{
+    success: boolean;
+    users?: AdminUserRecord[];
+    stats?: {
+      total: number;
+      verified: number;
+      withPassword: number;
+      supabaseCount: number;
+      localCount: number;
+      hasServiceRoleKey: boolean;
+    };
+    error?: string;
+  }> {
+    try {
+      const token = this.getAuthToken();
+      const headers: Record<string, string> = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch('/api/admin/users', {
+        credentials: 'include',
+        headers
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return { success: false, error: data.error || 'पंजीकृत सदस्यों की सूची लोड नहीं हो सकी।' };
+      }
+      return {
+        success: true,
+        users: Array.isArray(data.users) ? data.users : [],
+        stats: data.stats
+      };
+    } catch {
+      return { success: false, error: 'सर्वर से संपर्क नहीं हो सका।' };
+    }
+  },
+
+  async toggleAdminUserVerification(
+    userId: string,
+    isVerified: boolean
+  ): Promise<{ success: boolean; error?: string }> {
+    try {
+      const token = this.getAuthToken();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch('/api/admin/users/verify', {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify({ userId, isVerified })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return { success: false, error: data.error || 'सत्यापन स्थिति अपडेट नहीं हो सकी।' };
+      }
+      return { success: true };
+    } catch {
+      return { success: false, error: 'सर्वर से संपर्क नहीं हो सका।' };
+    }
+  },
+
+  async deleteAdminUser(userId: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      const token = this.getAuthToken();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch('/api/admin/users/delete', {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify({ userId })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return { success: false, error: data.error || 'उपयोगकर्ता हटाया नहीं जा सका।' };
+      }
+      return { success: true };
+    } catch {
+      return { success: false, error: 'सर्वर से संपर्क नहीं हो सका।' };
+    }
   },
 
   subscribe(listener: AuthListener): () => void {

@@ -44,6 +44,28 @@ const resolveAbsoluteImageUrl = (img = '') => {
   return `${DOMAIN}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
 };
 
+const optimizePrerenderThumb = (img = '', width = 400) => {
+  const src = String(img || '').trim();
+  if (!src) return '/og-banner.webp';
+  if (src.includes('images.unsplash.com')) {
+    try {
+      const parsed = new URL(src);
+      parsed.searchParams.set('w', String(width));
+      parsed.searchParams.set('q', width >= 800 ? '78' : '72');
+      parsed.searchParams.set('fm', 'webp');
+      parsed.searchParams.set('auto', 'format');
+      parsed.searchParams.set('fit', 'crop');
+      return parsed.toString();
+    } catch {
+      return src;
+    }
+  }
+  if (width <= 760 && /^\/assets\/[^/]+\.jpg$/i.test(src)) {
+    return src.replace(/\.jpg$/i, '-sm.webp');
+  }
+  return src;
+};
+
 const renderInlineFormatting = (text = '') =>
   escapeHtmlText(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
 
@@ -135,19 +157,19 @@ const faqsList = Array.isArray(dbData.faqs) ? dbData.faqs : [];
 const latestDate = newsList[0]?.publicationDate || '2026-12-03';
 
 const SITE_HEADER = `
-  <header role="banner" style="background:#ffffff;border-bottom:1px solid #e2e8f0;padding:12px 16px;">
-    <div style="max-width:1100px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
-      <a href="/" style="display:flex;align-items:center;gap:10px;text-decoration:none;color:#0f172a;font-weight:800;">
-        <img src="/logo.png" alt="UPCOS – UP Outsource Seva Nigam Independent Portal Logo" width="48" height="48" style="border-radius:9999px;object-fit:cover;" />
-        <span>UPCOS – उत्तर प्रदेश आउटसोर्स सेवा समाचार (स्वतंत्र सूचना मंच)</span>
+  <header role="banner" class="sticky top-0 z-40 bg-white/95 border-b border-slate-200 w-full">
+    <div class="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-4">
+      <a href="/" class="flex items-center gap-2.5 shrink-0 no-underline text-slate-900 font-extrabold">
+        <img src="/logo-sm.webp" alt="UPCOS – UP Outsource Seva Nigam Independent Portal Logo" width="46" height="46" decoding="async" class="w-11 h-11 rounded-full object-cover" />
+        <span class="text-sm sm:text-base font-extrabold text-slate-900">UPCOS – उत्तर प्रदेश आउटसोर्स सेवा समाचार</span>
       </a>
-      <nav aria-label="Primary Navigation" style="display:flex;flex-wrap:wrap;gap:12px;font-size:0.9rem;font-weight:600;">
-        <a href="/news">नवीन सूचनाएं</a>
-        <a href="/shasanadesh">शासनादेश</a>
-        <a href="/departments">विभाग</a>
-        <a href="/employee-hub">कर्मचारी केंद्र</a>
-        <a href="/employee-community">कर्मचारी संवाद</a>
-        <a href="/contact-us">संपर्क करें</a>
+      <nav aria-label="Primary Navigation" class="flex flex-wrap items-center gap-3 text-xs sm:text-sm font-bold text-slate-700">
+        <a href="/news" class="hover:text-blue-900">ताज़ा खबरें</a>
+        <a href="/shasanadesh" class="hover:text-blue-900">शासनादेश</a>
+        <a href="/departments" class="hover:text-blue-900">विभाग</a>
+        <a href="/employee-hub" class="hover:text-blue-900">कर्मचारी केंद्र</a>
+        <a href="/employee-community" class="hover:text-blue-900">कर्मचारी संवाद</a>
+        <a href="/contact-us" class="hover:text-blue-900">संपर्क करें</a>
       </nav>
     </div>
   </header>
@@ -214,84 +236,107 @@ const makeBreadcrumbList = (crumbs) => ({
 });
 
 const homeBodySnippet = `
-  ${SITE_HEADER}
-  <main style="max-width:960px;margin:2rem auto;padding:1.5rem;font-family:sans-serif;line-height:1.7;">
-    <h1>उत्तर प्रदेश आउटसोर्स सेवा निगम समाचार (UPCOS) – शासनादेश एवं भर्ती पोर्टल</h1>
-    <p><strong>उत्तर प्रदेश आउटसोर्स सेवा निगम समाचार (UPCOS)</strong> पोर्टल पर आपका स्वागत है। यह उत्तर प्रदेश के सरकारी विभागों एवं निगमों में कार्यरत आउटसोर्स व संविदा कर्मचारियों के लिए शासनादेश, सेवायोजन भर्ती, मानदेय अपडेट और ईपीएफ-ईएसआई जानकारी का स्वतंत्र मंच है।</p>
-    <p style="font-size:0.9rem;color:#475569;">
-      प्रकाशक: <strong>UPCOS Editorial Team</strong> |
-      अद्यतन तिथि: <time datetime="${escapeHtmlAttr(latestDate)}T09:30:00+05:30">${escapeHtmlText(latestDate)}</time>
-    </p>
-    <section aria-label="प्रमुख पोर्टल अनुभाग (Portal Directory)">
-      <h2>प्रमुख अनुभाग एवं सेवाएं</h2>
-      <ul>
-        <li><a href="/shasanadesh"><strong>शासनादेश विश्लेषण</strong></a> — उत्तर प्रदेश शासन के कार्मिक, वित्त एवं सचिवालय विभाग द्वारा जारी आउटसोर्सिंग संबंधी शासनादेशों व परिपत्रों का सरल हिंदी विश्लेषण।</li>
-        <li><a href="/news"><strong>नवीन सूचनाएं एवं ताज़ा खबरें</strong></a> — प्रदेश के सरकारी विभागों में आउटसोर्स मानदेय बढ़ोतरी, सेवायोजन भर्ती और महत्वपूर्ण आदेशों के ताज़ा अपडेट।</li>
-        <li><a href="/departments"><strong>विभागवार सूचना</strong></a> — स्वास्थ्य, शिक्षा, पंचायती राज, समाज कल्याण, ऊर्जा व नगर निकाय सहित सभी प्रमुख विभागों की आउटसोर्सिंग जानकारी।</li>
-        <li><a href="/employee-hub"><strong>कर्मचारी केंद्र एवं पूछताछ</strong></a> — वेतन श्रेणियां, ईपीएफ-ईएसआई वेतन कैलकुलेटर, अवकाश नियम और अक्सर पूछे जाने वाले प्रश्नों (FAQ) के उत्तर।</li>
-        <li><a href="/employee-community"><strong>कर्मचारी संवाद व लॉगिन</strong></a> — 75 जनपदों के आउटसोर्स कर्मचारियों के लिए स्वतंत्र संवाद, प्रोफाइल एवं समस्या मार्गदर्शन मंच।</li>
-        <li><a href="/contact-us"><strong>हमसे संपर्क करें</strong></a> — संपादकीय टीम से संपर्क करें, शासनादेश सत्यापन अनुरोध भेजें या अपनी समस्या व सुझाव साझा करें।</li>
-      </ul>
-    </section>
-    <figure style="margin:1rem 0;">
-      <img src="/og-banner.jpg" alt="UPCOS – उत्तर प्रदेश आउटसोर्स सेवा निगम समाचार एवं कर्मचारी पोर्टल मुख्य बैनर" width="1376" height="768" style="max-width:100%;height:auto;border-radius:12px;" />
-    </figure>
-    <section>
-      <h2>नवीनतम समाचार एवं भर्ती अपडेट</h2>
-      <ul>
-        ${newsList
-          .slice(0, 8)
-          .map(
-            (n) =>
-              `<li style="margin-bottom:1rem;">
-                <a href="/news/${escapeHtmlAttr(n.slug)}">
-                  <img src="${escapeHtmlAttr(n.featuredImage || '/og-banner.jpg')}" alt="${escapeHtmlAttr(n.title)}" width="320" height="180" style="max-width:320px;height:auto;border-radius:8px;display:block;margin-bottom:0.4rem;" />
-                  <strong>${escapeHtmlText(n.title)}</strong>
-                </a>
-                — <time datetime="${escapeHtmlAttr(n.publicationDate || latestDate)}">${escapeHtmlText(n.publicationDate || latestDate)}</time>
-              </li>`
-          )
-          .join('\n        ')}
-      </ul>
-    </section>
-    <section>
-      <h2>प्रमुख शासनादेश (UP Government Orders)</h2>
-      <ul>
-        ${ordersList
-          .slice(0, 5)
-          .map(
-            (o) =>
-              `<li><a href="/shasanadesh/${escapeHtmlAttr(o.slug)}">${escapeHtmlText(o.orderNumber)}: ${escapeHtmlText(o.title)}</a> (<time datetime="${escapeHtmlAttr(o.date || latestDate)}">${escapeHtmlText(o.date || latestDate)}</time>)</li>`
-          )
-          .join('\n        ')}
-      </ul>
-    </section>
-    <section>
-      <h2>विभागीय सूचना केंद्र</h2>
-      <ul>
-        ${departmentsList
-          .map(
-            (d) =>
-              `<li><a href="/departments/${escapeHtmlAttr(d.id)}">${escapeHtmlText(d.name)} (${escapeHtmlText(d.englishName)})</a></li>`
-          )
-          .join('\n        ')}
-      </ul>
-    </section>
-    <section>
-      <h2>कर्मचारी सूचना हब – अक्सर पूछे जाने वाले प्रश्न (FAQ)</h2>
-      ${faqsList
-        .map(
-          (f) => `<div><h3>${escapeHtmlText(f.question)}</h3><p>${escapeHtmlText(f.answer)}</p></div>`
-        )
-        .join('\n      ')}
-    </section>
-    <section>
-      <h2>स्वतंत्र सूचना अस्वीकरण</h2>
-      <p>यह एक स्वतंत्र सूचना और जन-जागरूकता पोर्टल है और उत्तर प्रदेश सरकार या किसी सरकारी विभाग की आधिकारिक वेबसाइट नहीं है। आधिकारिक सत्यापन हेतु सदैव shasanadesh.up.gov.in एवं sewayojan.up.nic.in का उपयोग करें।</p>
-    </section>
-    ${NAV_LINKS}
-  </main>
-  ${SITE_FOOTER}
+  <div class="w-full bg-slate-50 text-slate-900">
+    ${SITE_HEADER}
+    <main class="w-full">
+      <section class="w-full relative overflow-hidden bg-gradient-to-b from-[#fbf7ee] via-[#faf5eb] to-[#f8fafc]/50 pt-7 sm:pt-11 md:pt-14 pb-9 sm:pb-12 md:pb-16 border-b border-amber-100/70">
+        <div class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#fdf8ed] border border-[#ecd29b] text-[#874e14] text-xs sm:text-[13px] font-semibold mb-4 sm:mb-6">
+            <span>स्वतंत्र राज्य स्तरीय आउटसोर्स कर्मचारी समाचार एवं सूचना मंच (गैर-सरकारी)</span>
+          </div>
+          <h1 class="max-w-4xl mx-auto text-2xl sm:text-4xl md:text-5xl lg:text-[52px] font-bold tracking-tight leading-[1.15] sm:leading-[1.12] text-[#0f172a]">
+            उत्तर प्रदेश के आउटसोर्स कर्मचारियों का
+            <span class="block mt-1 sm:mt-2 text-[#b85419]">स्वतंत्र सूचना एवं संवाद मंच</span>
+          </h1>
+          <p class="max-w-2xl sm:max-w-3xl mx-auto mt-4 sm:mt-5 text-sm sm:text-base md:text-[17px] text-[#4b5563] leading-relaxed font-normal px-2 sm:px-0">
+            शासनादेशों का सरल विश्लेषण, सेवायोजन आउटसोर्स भर्ती अपडेट, ईपीएफ-ईएसआई नियम व वेतन कैलकुलेटर एक स्थान पर पढ़ें और प्रदेश भर के साथियों से संवाद करें।
+          </p>
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 sm:gap-4 mt-6 sm:mt-8 max-w-md sm:max-w-none mx-auto">
+            <a href="/employee-community" class="min-h-[44px] px-6 sm:px-7 py-3 rounded-xl bg-[#ea580c] text-white font-bold text-sm sm:text-base flex items-center justify-center">कम्युनिटी फीड देखें</a>
+            <a href="/shasanadesh" class="min-h-[44px] px-5 sm:px-6 py-3 rounded-xl bg-[#fffbf2] border border-[#edd5a4] text-[#78350f] font-bold text-sm sm:text-base flex items-center justify-center">शासनादेश एवं परिपत्र देखें</a>
+          </div>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-5 max-w-4xl mx-auto mt-9 sm:mt-12 pt-7 sm:pt-9 border-t border-amber-200/50">
+            <div class="p-3.5 sm:p-4 rounded-2xl bg-white/70 border border-amber-100"><div class="text-xl sm:text-2xl md:text-3xl font-extrabold text-[#9a3412]">75</div><div class="text-xs text-[#6b7280] font-semibold mt-1">यूपी जनपद कवरेज</div></div>
+            <div class="p-3.5 sm:p-4 rounded-2xl bg-white/70 border border-amber-100"><div class="text-xl sm:text-2xl md:text-3xl font-extrabold text-[#9a3412]">10+</div><div class="text-xs text-[#6b7280] font-semibold mt-1">प्रमुख विभागीय अनुभाग</div></div>
+            <div class="p-3.5 sm:p-4 rounded-2xl bg-white/70 border border-amber-100"><div class="text-xl sm:text-2xl md:text-3xl font-extrabold text-[#9a3412]">25+</div><div class="text-xs text-[#6b7280] font-semibold mt-1">सत्यापित लेख एवं गाइड</div></div>
+            <div class="p-3.5 sm:p-4 rounded-2xl bg-white/70 border border-amber-100"><div class="text-xl sm:text-2xl md:text-3xl font-extrabold text-[#9a3412]">100%</div><div class="text-xs text-[#6b7280] font-semibold mt-1">निःशुल्क एवं स्वतंत्र मंच</div></div>
+          </div>
+        </div>
+      </section>
+      <div class="max-w-5xl mx-auto px-4 py-8 space-y-8 text-sm leading-relaxed">
+        <p class="text-xs text-slate-600">
+          प्रकाशक: <strong>UPCOS Editorial Team</strong> |
+          अद्यतन तिथि: <time datetime="${escapeHtmlAttr(latestDate)}T09:30:00+05:30">${escapeHtmlText(latestDate)}</time>
+        </p>
+        <section aria-label="प्रमुख पोर्टल अनुभाग (Portal Directory)">
+          <h2 class="text-lg font-bold mb-2">प्रमुख अनुभाग एवं सेवाएं</h2>
+          <ul class="list-disc pl-5 space-y-1">
+            <li><a href="/shasanadesh"><strong>शासनादेश विश्लेषण</strong></a> — उत्तर प्रदेश शासन के कार्मिक, वित्त एवं सचिवालय विभाग द्वारा जारी आउटसोर्सिंग संबंधी शासनादेशों व परिपत्रों का सरल हिंदी विश्लेषण।</li>
+            <li><a href="/news"><strong>नवीन सूचनाएं एवं ताज़ा खबरें</strong></a> — प्रदेश के सरकारी विभागों में आउटसोर्स मानदेय बढ़ोतरी, सेवायोजन भर्ती और महत्वपूर्ण आदेशों के ताज़ा अपडेट।</li>
+            <li><a href="/departments"><strong>विभागवार सूचना</strong></a> — स्वास्थ्य, शिक्षा, पंचायती राज, समाज कल्याण, ऊर्जा व नगर निकाय सहित सभी प्रमुख विभागों की आउटसोर्सिंग जानकारी।</li>
+            <li><a href="/employee-hub"><strong>कर्मचारी केंद्र एवं पूछताछ</strong></a> — वेतन श्रेणियां, ईपीएफ-ईएसआई वेतन कैलकुलेटर, अवकाश नियम और अक्सर पूछे जाने वाले प्रश्नों (FAQ) के उत्तर।</li>
+            <li><a href="/employee-community"><strong>कर्मचारी संवाद व लॉगिन</strong></a> — 75 जनपदों के आउटसोर्स कर्मचारियों के लिए स्वतंत्र संवाद, प्रोफाइल एवं समस्या मार्गदर्शन मंच।</li>
+            <li><a href="/contact-us"><strong>हमसे संपर्क करें</strong></a> — संपादकीय टीम से संपर्क करें, शासनादेश सत्यापन अनुरोध भेजें या अपनी समस्या व सुझाव साझा करें।</li>
+          </ul>
+        </section>
+        <section>
+          <h2 class="text-lg font-bold mb-3">नवीनतम समाचार एवं भर्ती अपडेट</h2>
+          <ul class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            ${newsList
+              .slice(0, 6)
+              .map(
+                (n) =>
+                  `<li class="bg-white p-3 rounded-xl border border-slate-200">
+                    <a href="/news/${escapeHtmlAttr(n.slug)}" class="block font-bold text-slate-900">
+                      <img src="${escapeHtmlAttr(optimizePrerenderThumb(n.featuredImage || '/og-banner.webp', 360))}" alt="${escapeHtmlAttr(n.title)}" width="360" height="202" loading="lazy" decoding="async" class="w-full h-auto rounded-lg mb-2 object-cover" />
+                      <strong>${escapeHtmlText(n.title)}</strong>
+                    </a>
+                    <span class="text-xs text-slate-500"><time datetime="${escapeHtmlAttr(n.publicationDate || latestDate)}">${escapeHtmlText(n.publicationDate || latestDate)}</time></span>
+                  </li>`
+              )
+              .join('\n            ')}
+          </ul>
+        </section>
+        <section>
+          <h2 class="text-lg font-bold mb-2">प्रमुख शासनादेश (UP Government Orders)</h2>
+          <ul class="list-disc pl-5 space-y-1">
+            ${ordersList
+              .slice(0, 5)
+              .map(
+                (o) =>
+                  `<li><a href="/shasanadesh/${escapeHtmlAttr(o.slug)}">${escapeHtmlText(o.orderNumber)}: ${escapeHtmlText(o.title)}</a> (<time datetime="${escapeHtmlAttr(o.date || latestDate)}">${escapeHtmlText(o.date || latestDate)}</time>)</li>`
+              )
+              .join('\n            ')}
+          </ul>
+        </section>
+        <section>
+          <h2 class="text-lg font-bold mb-2">विभागीय सूचना केंद्र</h2>
+          <ul class="list-disc pl-5 space-y-1">
+            ${departmentsList
+              .map(
+                (d) =>
+                  `<li><a href="/departments/${escapeHtmlAttr(d.id)}">${escapeHtmlText(d.name)} (${escapeHtmlText(d.englishName)})</a></li>`
+              )
+              .join('\n            ')}
+          </ul>
+        </section>
+        <section>
+          <h2 class="text-lg font-bold mb-2">कर्मचारी सूचना हब – अक्सर पूछे जाने वाले प्रश्न (FAQ)</h2>
+          ${faqsList
+            .map(
+              (f) => `<div class="mb-2"><h3 class="font-bold">${escapeHtmlText(f.question)}</h3><p class="text-slate-700">${escapeHtmlText(f.answer)}</p></div>`
+            )
+            .join('\n          ')}
+        </section>
+        <section>
+          <h2 class="text-lg font-bold mb-1">स्वतंत्र सूचना अस्वीकरण</h2>
+          <p>यह एक स्वतंत्र सूचना और जन-जागरूकता पोर्टल है और उत्तर प्रदेश सरकार या किसी सरकारी विभाग की आधिकारिक वेबसाइट नहीं है। आधिकारिक सत्यापन हेतु सदैव shasanadesh.up.gov.in एवं sewayojan.up.nic.in का उपयोग करें।</p>
+        </section>
+        ${NAV_LINKS}
+      </div>
+    </main>
+    ${SITE_FOOTER}
+  </div>
 `;
 
 const staticRoutes = [
@@ -951,7 +996,7 @@ const newsRoutes = newsList.map((article, idx) => {
           प्रकाशन तिथि: <time datetime="${escapeHtmlAttr(article.publicationDate || latestDate)}">${escapeHtmlText(article.publicationDate || latestDate)}</time>
         </p>
         <figure style="margin:1rem 0;">
-          <img src="${escapeHtmlAttr(article.featuredImage || '/og-banner.jpg')}" alt="${escapeHtmlAttr(article.title)}" width="1200" height="675" style="max-width:100%;height:auto;border-radius:10px;" />
+          <img src="${escapeHtmlAttr(optimizePrerenderThumb(article.featuredImage || '/og-banner.webp', 960))}" alt="${escapeHtmlAttr(article.title)}" width="960" height="540" fetchpriority="high" decoding="async" style="max-width:100%;height:auto;border-radius:10px;" />
         </figure>
         <p>${escapeHtmlText(article.shortDescription)}</p>
         ${highlightsHtml}
@@ -1272,7 +1317,7 @@ allRoutes.forEach((r) => {
     ? `<div style="max-width:850px;margin:0.75rem auto 0;padding:0 1rem;font-family:sans-serif;font-size:0.85rem;color:#475569;">प्रकाशक: <strong>${escapeHtmlText(SITE_NAME)}</strong> | अद्यतन तिथि: <time datetime="${escapeHtmlAttr(routeDateIso)}">${escapeHtmlText(routeDateShort)}</time></div>`
     : '';
   const visualBanner = !r.bodySnippet.includes('<img ')
-    ? `<div style="max-width:850px;margin:1rem auto 0;padding:0 1rem;"><img src="/og-banner.jpg" alt="${safeTitle}" width="1376" height="768" style="max-width:100%;height:auto;border-radius:10px;" /></div>`
+    ? `<div style="max-width:850px;margin:1rem auto 0;padding:0 1rem;"><img src="/og-banner.webp" alt="${safeTitle}" width="1376" height="768" loading="lazy" decoding="async" style="max-width:100%;height:auto;border-radius:10px;" /></div>`
     : '';
 
   html = html.replace(

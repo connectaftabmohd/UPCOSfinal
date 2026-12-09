@@ -1,7 +1,10 @@
 import {
+  handleAdminDeleteUser,
+  handleAdminGetUsers,
   handleAdminLogin,
   handleAdminSetup,
   handleAdminStatus,
+  handleAdminToggleUserVerification,
   handleAdminVerify,
   handleAuthLogin,
   handleAuthOtpLogin,
@@ -114,6 +117,15 @@ export const handler = async (event: any) => {
     }
     if (path === '/admin/verify' && method === 'GET') {
       return formatAuthResponse(baseHeaders, handleAdminVerify(authReq));
+    }
+    if (path === '/admin/users' && method === 'GET') {
+      return formatAuthResponse(baseHeaders, await handleAdminGetUsers(authReq));
+    }
+    if (path === '/admin/users/verify' && method === 'POST') {
+      return formatAuthResponse(baseHeaders, await handleAdminToggleUserVerification(authReq));
+    }
+    if (path === '/admin/users/delete' && method === 'POST') {
+      return formatAuthResponse(baseHeaders, await handleAdminDeleteUser(authReq));
     }
     if (path === '/admin/logout' && method === 'POST') {
       return formatAuthResponse(baseHeaders, handleLogout(authReq));

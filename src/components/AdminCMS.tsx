@@ -32,9 +32,17 @@ import {
   LayoutDashboard,
   CheckCircle2,
   SlidersHorizontal,
-  ChevronRight
+  ChevronRight,
+  Users,
+  Mail,
+  Phone,
+  Clock,
+  Calendar,
+  UserCheck,
+  UserX,
+  Copy
 } from 'lucide-react';
-import { NewsItem, GovernmentOrder, Department, FAQItem, PageView, Category } from '../types';
+import { NewsItem, GovernmentOrder, Department, FAQItem, PageView, Category, AdminUserRecord } from '../types';
 import { contentStore } from '../data/contentStore';
 import { DEPARTMENTS_DATA } from '../data/mockData';
 import { syncSewayojanJobsToNewsBlog } from '../services/sewayojanSyncService';
@@ -52,7 +60,7 @@ interface AdminCMSProps {
   onOpenSewayojanSync?: () => void;
 }
 
-type AdminTab = 'DASHBOARD' | 'NEWS' | 'ORDERS' | 'DEPARTMENTS' | 'TICKER' | 'FAQS' | 'BACKUP';
+type AdminTab = 'DASHBOARD' | 'USERS' | 'NEWS' | 'ORDERS' | 'DEPARTMENTS' | 'TICKER' | 'FAQS' | 'BACKUP';
 
 export const AdminCMS: React.FC<AdminCMSProps> = ({
   news,
@@ -106,6 +114,22 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
   const [isCheckingSupabase, setIsCheckingSupabase] = useState(false);
   const [isSyncingSupabase, setIsSyncingSupabase] = useState(false);
 
+  // Registered Users & Login Details State
+  const [adminUsers, setAdminUsers] = useState<AdminUserRecord[]>([]);
+  const [adminUsersStats, setAdminUsersStats] = useState<{
+    total: number;
+    verified: number;
+    withPassword: number;
+    supabaseCount: number;
+    localCount: number;
+    hasServiceRoleKey: boolean;
+  } | null>(null);
+  const [isLoadingUsers, setIsLoadingUsers] = useState(false);
+  const [usersError, setUsersError] = useState('');
+  const [usersSearch, setUsersSearch] = useState('');
+  const [usersFilter, setUsersFilter] = useState<'ALL' | 'VERIFIED' | 'UNVERIFIED' | 'SUPABASE' | 'LOCAL'>('ALL');
+  const [selectedUserDetail, setSelectedUserDetail] = useState<AdminUserRecord | null>(null);
+
   // Active data fallback
   const departments = propDepartments || contentStore.getDepartments();
   const tickerItems = propTickerItems || contentStore.getTickerItems();
@@ -129,9 +153,31 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
     setIsCheckingSupabase(false);
   };
 
+  const loadAdminUsers = async () => {
+    setIsLoadingUsers(true);
+    setUsersError('');
+    const res = await authService.getAdminUsers();
+    if (res.success) {
+      setAdminUsers(res.users || []);
+      if (res.stats) setAdminUsersStats(res.stats);
+    } else {
+      setUsersError(res.error || 'पंजीकृत सदस्यों का विवरण लोड नहीं हो सका।');
+    }
+    setIsLoadingUsers(false);
+  };
+
+  React.useEffect(() => {
+    if (isAuthorized) {
+      void loadAdminUsers();
+    }
+  }, [isAuthorized]);
+
   React.useEffect(() => {
     if (isAuthorized && activeTab === 'BACKUP') {
       void loadSupabaseDbStatus();
+    }
+    if (isAuthorized && activeTab === 'USERS') {
+      void loadAdminUsers();
     }
   }, [isAuthorized, activeTab]);
 
@@ -642,6 +688,136 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
   };
 
   // -------------------------------------------------------------
+  // 8. USERS FILTERING, FORMATTING, CSV EXPORT & ACTIONS
+  // -------------------------------------------------------------
+  const filteredUsers = useMemo(() => {
+    const q = usersSearch.trim().toLowerCase();
+    return adminUsers.filter((u) => {
+      const matchesSearch =
+        !q ||
+        u.name.toLowerCase().includes(q) ||
+        (u.email && u.email.toLowerCase().includes(q)) ||
+        (u.mobile && u.mobile.includes(q)) ||
+        u.district.toLowerCase().includes(q) ||
+        u.department.toLowerCase().includes(q) ||
+        u.designation.toLowerCase().includes(q) ||
+        u.id.toLowerCase().includes(q);
+
+      const matchesFilter =
+        usersFilter === 'ALL' ||
+        (usersFilter === 'VERIFIED' && u.isVerified) ||
+        (usersFilter === 'UNVERIFIED' && !u.isVerified) ||
+        (usersFilter === 'SUPABASE' && (u.source === 'supabase' || u.source === 'synced')) ||
+        (usersFilter === 'LOCAL' && (u.source === 'local' || u.source === 'synced'));
+
+      return matchesSearch && matchesFilter;
+    });
+  }, [adminUsers, usersSearch, usersFilter]);
+
+  const formatUserTimestamp = (iso?: string, fallback?: string) => {
+    if (!iso) return fallback || 'उपलब्ध नहीं';
+    const ts = Date.parse(iso);
+    if (Number.isNaN(ts)) return fallback || iso;
+    return new Date(ts).toLocaleString('hi-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
+  const handleCopyIdentifier = (val: string, label: string) => {
+    if (!val) return;
+    navigator.clipboard?.writeText(val).then(() => {
+      showNotification(`${label} कॉपी हो गया: ${val}`);
+    });
+  };
+
+  const handleToggleUserVerify = async (u: AdminUserRecord) => {
+    const nextState = !u.isVerified;
+    const res = await authService.toggleAdminUserVerification(u.id, nextState);
+    if (res.success) {
+      setAdminUsers((prev) => prev.map((item) => (item.id === u.id ? { ...item, isVerified: nextState } : item)));
+      if (selectedUserDetail?.id === u.id) {
+        setSelectedUserDetail({ ...u, isVerified: nextState });
+      }
+      showNotification(nextState ? `"${u.name}" को सत्यापित चिह्नित किया गया।` : `"${u.name}" का सत्यापन हटाया गया।`);
+    } else {
+      alert(res.error || 'स्थिति अपडेट विफल रही।');
+    }
+  };
+
+  const handleDeleteUserRecord = async (u: AdminUserRecord) => {
+    if (!confirm(`क्या आप पंजीकृत सदस्य "${u.name}" (${u.email || u.mobile || u.id}) को हटाना चाहते हैं?`)) {
+      return;
+    }
+    const res = await authService.deleteAdminUser(u.id);
+    if (res.success) {
+      setAdminUsers((prev) => prev.filter((item) => item.id !== u.id));
+      if (selectedUserDetail?.id === u.id) setSelectedUserDetail(null);
+      showNotification(`सदस्य "${u.name}" सफलतापूर्वक हटाया गया।`);
+    } else {
+      alert(res.error || 'सदस्य हटाने में त्रुटि आई।');
+    }
+  };
+
+  const handleExportUsersCsv = () => {
+    if (filteredUsers.length === 0) return;
+    const escapeCsv = (val: unknown) => {
+      const s = String(val ?? '').replace(/"/g, '""');
+      return `"${s}"`;
+    };
+    const headers = [
+      'User ID',
+      'Name',
+      'Mobile',
+      'Email',
+      'Verified',
+      'Has Password',
+      'Auth Provider',
+      'Last Login Method',
+      'District',
+      'Department',
+      'Designation',
+      'Joined Label',
+      'Signup Timestamp',
+      'Last Login Timestamp',
+      'Storage Source'
+    ];
+    const rows = filteredUsers.map((u) =>
+      [
+        u.id,
+        u.name,
+        u.mobile || '',
+        u.email || '',
+        u.isVerified ? 'Yes' : 'No',
+        u.hasPassword ? 'Yes' : 'OTP Only',
+        u.authProvider,
+        u.lastLoginMethod || '',
+        u.district,
+        u.department,
+        u.designation,
+        u.joinedDate,
+        u.createdAt || '',
+        u.lastLoginAt || '',
+        u.source
+      ]
+        .map(escapeCsv)
+        .join(',')
+    );
+    const csv = '\uFEFF' + [headers.map(escapeCsv).join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `upcos_registered_users_${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showNotification('सभी पंजीकृत सदस्यों का CSV रिकॉर्ड डाउनलोड हो गया है!');
+  };
+
+  // -------------------------------------------------------------
   // AUTHENTICATION GUARD SCREEN
   // -------------------------------------------------------------
   if (isVerifyingSession && !isAuthorized) {
@@ -844,6 +1020,18 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
           </button>
 
           <button
+            onClick={() => setActiveTab('USERS')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm transition shrink-0 cursor-pointer shadow-2xs ${
+              activeTab === 'USERS'
+                ? 'bg-blue-900 text-white shadow-sm'
+                : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            <span>पंजीकृत सदस्य ({adminUsersStats?.total ?? adminUsers.length})</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('NEWS')}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm transition shrink-0 cursor-pointer shadow-2xs ${
               activeTab === 'NEWS'
@@ -922,7 +1110,20 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
         {activeTab === 'DASHBOARD' && (
           <div className="space-y-6">
             {/* Quick KPI Stat Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-3 sm:gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-6 gap-3 sm:gap-4">
+              <div 
+                onClick={() => setActiveTab('USERS')}
+                className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-teal-500 hover:shadow-md transition cursor-pointer"
+              >
+                <div className="w-9 h-9 rounded-xl bg-teal-50 text-teal-800 flex items-center justify-center mb-2">
+                  <Users className="w-5 h-5" />
+                </div>
+                <div className="text-2xl sm:text-3xl font-black text-slate-900">
+                  {adminUsersStats?.total ?? adminUsers.length}
+                </div>
+                <div className="text-xs text-slate-500 font-bold">पंजीकृत यूज़र्स</div>
+              </div>
+
               <div 
                 onClick={() => setActiveTab('NEWS')}
                 className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-blue-400 hover:shadow-md transition cursor-pointer"
@@ -969,7 +1170,7 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
 
               <div 
                 onClick={() => setActiveTab('FAQS')}
-                className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-purple-400 hover:shadow-md transition cursor-pointer col-span-2 md:col-span-1"
+                className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-purple-400 hover:shadow-md transition cursor-pointer"
               >
                 <div className="w-9 h-9 rounded-xl bg-purple-50 text-purple-900 flex items-center justify-center mb-2">
                   <HelpCircle className="w-5 h-5" />
@@ -986,7 +1187,18 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
                 <span>त्वरित प्रशासनिक क्रियाएं (Quick Launchpad)</span>
               </h2>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
+                <button
+                  onClick={() => setActiveTab('USERS')}
+                  className="p-3.5 rounded-xl border border-slate-200 hover:border-teal-700 hover:bg-teal-50/50 transition text-left cursor-pointer group"
+                >
+                  <div className="font-bold text-sm text-slate-900 group-hover:text-teal-800 flex items-center justify-between">
+                    <span>यूज़र लॉगिन विवरण</span>
+                    <Users className="w-4 h-4 text-teal-700" />
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1">साइन-अप सदस्य, ईमेल, मोबाइल व लॉगिन समय देखें</p>
+                </button>
+
                 <button
                   onClick={() => {
                     setActiveTab('NEWS');
@@ -1091,7 +1303,390 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
         )}
 
         {/* ========================================================================= */}
-        {/* TAB 2: NEWS & ARTICLES MANAGEMENT */}
+        {/* TAB 2: REGISTERED USERS & LOGIN DETAILS */}
+        {/* ========================================================================= */}
+        {activeTab === 'USERS' && (
+          <div className="space-y-5">
+            {/* Summary Metrics */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+                <div className="text-xs font-bold text-slate-500">कुल पंजीकृत सदस्य</div>
+                <div className="text-2xl font-black text-slate-900 mt-1">
+                  {adminUsersStats?.total ?? adminUsers.length}
+                </div>
+              </div>
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+                <div className="text-xs font-bold text-slate-500">सत्यापित खाते (Verified)</div>
+                <div className="text-2xl font-black text-emerald-700 mt-1">
+                  {adminUsersStats?.verified ?? adminUsers.filter((u) => u.isVerified).length}
+                </div>
+              </div>
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+                <div className="text-xs font-bold text-slate-500">पासवर्ड सेट खाते</div>
+                <div className="text-2xl font-black text-blue-900 mt-1">
+                  {adminUsersStats?.withPassword ?? adminUsers.filter((u) => u.hasPassword).length}
+                </div>
+              </div>
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+                <div className="text-xs font-bold text-slate-500">Supabase सिंक्ड</div>
+                <div className="text-2xl font-black text-indigo-700 mt-1">
+                  {adminUsersStats?.supabaseCount ??
+                    adminUsers.filter((u) => u.source === 'supabase' || u.source === 'synced').length}
+                </div>
+              </div>
+            </div>
+
+            {adminUsersStats && !adminUsersStats.hasServiceRoleKey && (
+              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+                <div>
+                  <span className="font-bold">नोट:</span> सर्वर पर{' '}
+                  <code className="font-mono bg-white px-1 rounded">SUPABASE_SERVICE_ROLE_KEY</code> सेट होने पर Supabase
+                  Auth के सभी डायरेक्ट साइन-अप व लॉगिन समय भी यहाँ स्वतः दिखाई देंगे। अभी यह तालिका{' '}
+                  <code className="font-mono bg-white px-1 rounded">portal_users</code> एवं स्थानीय डेटाबेस के रिकॉर्ड
+                  दिखा रही है।
+                </div>
+              </div>
+            )}
+
+            {/* Action & Filter Bar */}
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1">
+                <div className="relative flex-1 sm:max-w-sm">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={usersSearch}
+                    onChange={(e) => setUsersSearch(e.target.value)}
+                    placeholder="नाम, ईमेल, मोबाइल, जनपद या विभाग खोजें..."
+                    className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-blue-900 focus:outline-hidden"
+                  />
+                </div>
+                <select
+                  value={usersFilter}
+                  onChange={(e) => setUsersFilter(e.target.value as any)}
+                  className="px-3 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-700 focus:ring-2 focus:ring-blue-900 focus:outline-hidden"
+                >
+                  <option value="ALL">सभी सदस्य ({adminUsers.length})</option>
+                  <option value="VERIFIED">सत्यापित (Verified)</option>
+                  <option value="UNVERIFIED">असत्यापित (Pending)</option>
+                  <option value="SUPABASE">Supabase रिकॉर्ड्स</option>
+                  <option value="LOCAL">स्थानीय (Local DB)</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void loadAdminUsers()}
+                  disabled={isLoadingUsers}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer disabled:opacity-60"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isLoadingUsers ? 'animate-spin' : ''}`} />
+                  <span>रिफ्रेश करें</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportUsersCsv}
+                  disabled={filteredUsers.length === 0}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>CSV एक्सपोर्ट</span>
+                </button>
+              </div>
+            </div>
+
+            {usersError && (
+              <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{usersError}</span>
+              </div>
+            )}
+
+            {/* Security Notice Banner */}
+            <div className="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-200 text-[11px] flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>
+                गोपनीयता सुरक्षा: उपयोगकर्ता पासवर्ड एन्क्रिप्टेड हैश रूप में सुरक्षित रहते हैं — यहाँ केवल लॉगिन पहचान (ईमेल / मोबाइल),
+                प्रमाणीकरण माध्यम, सत्यापन स्थिति व लॉगिन समय प्रदर्शित किए जाते हैं।
+              </span>
+            </div>
+
+            {/* Registered Users Table / Mobile Cards */}
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+              {isLoadingUsers && adminUsers.length === 0 ? (
+                <div className="p-10 text-center text-slate-500 text-xs space-y-2">
+                  <RefreshCw className="w-6 h-6 animate-spin text-blue-900 mx-auto" />
+                  <p className="font-bold">पंजीकृत उपयोगकर्ताओं का डेटा लोड हो रहा है...</p>
+                </div>
+              ) : filteredUsers.length === 0 ? (
+                <div className="p-10 text-center text-slate-500 text-xs space-y-2">
+                  <Users className="w-8 h-8 text-slate-300 mx-auto" />
+                  <p className="font-bold text-slate-700">कोई पंजीकृत उपयोगकर्ता नहीं मिला</p>
+                  <p className="text-slate-400">
+                    जब कोई कर्मचारी पोर्टल पर साइन-अप या लॉगिन करेगा, तो उसका विवरण यहाँ स्वतः दिखाई देगा।
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {/* Desktop Table */}
+                  <div className="hidden lg:block overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-black text-slate-600 uppercase tracking-wider">
+                          <th className="py-3 px-4">सदस्य एवं पद</th>
+                          <th className="py-3 px-4">लॉगिन विवरण (Email / Mobile)</th>
+                          <th className="py-3 px-4">प्रमाणीकरण एवं स्थिति</th>
+                          <th className="py-3 px-4">जनपद एवं विभाग</th>
+                          <th className="py-3 px-4">साइन-अप / अंतिम लॉगिन</th>
+                          <th className="py-3 px-4 text-right">क्रियाएं</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-xs">
+                        {filteredUsers.map((u) => (
+                          <tr key={u.id} className="hover:bg-slate-50/70 transition">
+                            <td className="py-3.5 px-4 align-top">
+                              <div className="flex items-center gap-2.5">
+                                <img
+                                  src={
+                                    u.avatar ||
+                                    'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80'
+                                  }
+                                  alt={u.name}
+                                  className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
+                                />
+                                <div className="min-w-0">
+                                  <div className="font-bold text-slate-900 truncate max-w-[180px]">{u.name}</div>
+                                  <div className="text-[11px] text-slate-500 truncate max-w-[180px]">
+                                    {u.designation}
+                                  </div>
+                                  <div className="text-[10px] text-slate-400 font-mono truncate max-w-[180px]">
+                                    ID: {u.id}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+
+                            <td className="py-3.5 px-4 align-top space-y-1">
+                              {u.email ? (
+                                <div className="flex items-center gap-1.5 text-slate-800 font-mono text-[11px]">
+                                  <Mail className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+                                  <span className="truncate max-w-[190px]" title={u.email}>
+                                    {u.email}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyIdentifier(u.email!, 'ईमेल')}
+                                    className="text-slate-400 hover:text-blue-800 cursor-pointer"
+                                    title="ईमेल कॉपी करें"
+                                  >
+                                    <Copy className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
+                                  <Mail className="w-3.5 h-3.5 shrink-0" />
+                                  <span>ईमेल दर्ज नहीं</span>
+                                </div>
+                              )}
+                              {u.mobile ? (
+                                <div className="flex items-center gap-1.5 text-slate-800 font-mono text-[11px]">
+                                  <Phone className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                                  <span>+91 {u.mobile}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyIdentifier(u.mobile, 'मोबाइल नंबर')}
+                                    className="text-slate-400 hover:text-emerald-800 cursor-pointer"
+                                    title="मोबाइल कॉपी करें"
+                                  >
+                                    <Copy className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <div className="text-[11px] text-slate-400 flex items-center gap-1.5">
+                                  <Phone className="w-3.5 h-3.5 shrink-0" />
+                                  <span>मोबाइल दर्ज नहीं</span>
+                                </div>
+                              )}
+                            </td>
+
+                            <td className="py-3.5 px-4 align-top space-y-1.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                    u.isVerified
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : 'bg-amber-100 text-amber-800'
+                                  }`}
+                                >
+                                  {u.isVerified ? 'सत्यापित (Verified)' : 'असत्यापित (Pending)'}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                    u.hasPassword
+                                      ? 'bg-blue-100 text-blue-800'
+                                      : 'bg-slate-100 text-slate-600'
+                                  }`}
+                                >
+                                  {u.hasPassword ? 'पासवर्ड सेट' : 'OTP मात्र'}
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-slate-600 font-medium">
+                                माध्यम: <span className="font-bold">{u.authProvider}</span>
+                                {u.lastLoginMethod ? ` (${u.lastLoginMethod})` : ''}
+                              </div>
+                              <div className="text-[10px] text-slate-400 uppercase font-mono">
+                                Source: {u.source}
+                              </div>
+                            </td>
+
+                            <td className="py-3.5 px-4 align-top">
+                              <div className="font-bold text-slate-800 text-[11px]">{u.district}</div>
+                              <div className="text-[11px] text-slate-500 max-w-[200px] line-clamp-2 mt-0.5">
+                                {u.department}
+                              </div>
+                            </td>
+
+                            <td className="py-3.5 px-4 align-top space-y-1 text-[11px]">
+                              <div className="flex items-center gap-1 text-slate-600">
+                                <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
+                                <span>साइन-अप: {formatUserTimestamp(u.createdAt, u.joinedDate)}</span>
+                              </div>
+                              <div className="flex items-center gap-1 text-slate-800 font-semibold">
+                                <Clock className="w-3 h-3 text-blue-600 shrink-0" />
+                                <span>अंतिम लॉगिन: {formatUserTimestamp(u.lastLoginAt, 'लॉगिन शेष')}</span>
+                              </div>
+                            </td>
+
+                            <td className="py-3.5 px-4 align-top text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedUserDetail(u)}
+                                  className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                                  title="पूर्ण विवरण देखें"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleToggleUserVerify(u)}
+                                  className={`p-1.5 rounded-lg cursor-pointer ${
+                                    u.isVerified
+                                      ? 'bg-amber-50 hover:bg-amber-100 text-amber-800'
+                                      : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800'
+                                  }`}
+                                  title={u.isVerified ? 'सत्यापन हटाएं' : 'सत्यापित चिह्नित करें'}
+                                >
+                                  {u.isVerified ? (
+                                    <UserX className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <UserCheck className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                                {u.role !== 'admin' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleDeleteUserRecord(u)}
+                                    className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 cursor-pointer"
+                                    title="खाता हटाएं"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Mobile & Tablet Cards */}
+                  <div className="lg:hidden divide-y divide-slate-200">
+                    {filteredUsers.map((u) => (
+                      <div key={u.id} className="p-4 space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <img
+                              src={
+                                u.avatar ||
+                                'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=100&auto=format&fit=crop&q=80'
+                              }
+                              alt={u.name}
+                              className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <div className="font-bold text-sm text-slate-900 truncate">{u.name}</div>
+                              <div className="text-[11px] text-slate-500 truncate">{u.designation}</div>
+                            </div>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                              u.isVerified ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {u.isVerified ? 'सत्यापित' : 'लंबित'}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs bg-slate-50 p-2.5 rounded-xl">
+                          <div className="flex items-center gap-1.5 font-mono text-[11px] text-slate-800 truncate">
+                            <Mail className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+                            <span>{u.email || 'ईमेल दर्ज नहीं'}</span>
+                          </div>
+                          <div className="flex items-center gap-1.5 font-mono text-[11px] text-slate-800">
+                            <Phone className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                            <span>{u.mobile ? `+91 ${u.mobile}` : 'मोबाइल दर्ज नहीं'}</span>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+                          <span>
+                            {u.district} • {u.authProvider} ({u.hasPassword ? 'Password' : 'OTP'})
+                          </span>
+                          <span className="font-semibold text-slate-800">
+                            अंतिम लॉगिन: {formatUserTimestamp(u.lastLoginAt, u.joinedDate)}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center justify-end gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedUserDetail(u)}
+                            className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold"
+                          >
+                            विवरण
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleUserVerify(u)}
+                            className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-bold"
+                          >
+                            {u.isVerified ? 'अनवेरिफाई' : 'सत्यापित करें'}
+                          </button>
+                          {u.role !== 'admin' && (
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteUserRecord(u)}
+                              className="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 text-xs font-bold"
+                            >
+                              हटाएं
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* TAB 3: NEWS & ARTICLES MANAGEMENT */}
         {/* ========================================================================= */}
         {activeTab === 'NEWS' && (
           <div className="space-y-6">
@@ -2538,6 +3133,120 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
                 >
                   <Save className="w-4 h-4" />
                   <span>अपडेट करें</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL 5: USER LOGIN DETAILS INSPECTION MODAL */}
+      {/* ========================================================================= */}
+      {selectedUserDetail && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+              <h3 className="text-base font-black text-blue-900 flex items-center gap-2">
+                <Users className="w-5 h-5" />
+                <span>पंजीकृत सदस्य लॉगिन विवरण</span>
+              </h3>
+              <button onClick={() => setSelectedUserDetail(null)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4 text-xs">
+              <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <img
+                  src={
+                    selectedUserDetail.avatar ||
+                    'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80'
+                  }
+                  alt={selectedUserDetail.name}
+                  className="w-12 h-12 rounded-full object-cover border border-slate-300"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-black text-slate-900">{selectedUserDetail.name}</div>
+                  <div className="text-slate-600">{selectedUserDetail.designation}</div>
+                  <div className="text-[11px] font-mono text-slate-400 truncate">ID: {selectedUserDetail.id}</div>
+                </div>
+                <span
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                    selectedUserDetail.isVerified
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-amber-100 text-amber-800'
+                  }`}
+                >
+                  {selectedUserDetail.isVerified ? 'सत्यापित' : 'असत्यापित'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3 rounded-xl border border-slate-200">
+                  <div className="text-[11px] text-slate-500 font-bold mb-1">पंजीकृत ईमेल (Login Email)</div>
+                  <div className="font-mono font-semibold text-slate-900 break-all">
+                    {selectedUserDetail.email || 'दर्ज नहीं'}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl border border-slate-200">
+                  <div className="text-[11px] text-slate-500 font-bold mb-1">पंजीकृत मोबाइल (Login Mobile)</div>
+                  <div className="font-mono font-semibold text-slate-900">
+                    {selectedUserDetail.mobile ? `+91 ${selectedUserDetail.mobile}` : 'दर्ज नहीं'}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl border border-slate-200">
+                  <div className="text-[11px] text-slate-500 font-bold mb-1">प्रमाणीकरण माध्यम</div>
+                  <div className="font-semibold text-slate-900">{selectedUserDetail.authProvider}</div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    पासवर्ड: {selectedUserDetail.hasPassword ? 'सेट है (Hashed)' : 'केवल OTP'}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl border border-slate-200">
+                  <div className="text-[11px] text-slate-500 font-bold mb-1">अंतिम लॉगिन विधि / स्रोत</div>
+                  <div className="font-semibold text-slate-900">
+                    {selectedUserDetail.lastLoginMethod || 'मानक सत्र'}
+                  </div>
+                  <div className="text-[11px] text-slate-500 uppercase font-mono mt-0.5">
+                    DB Source: {selectedUserDetail.source}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl border border-slate-200">
+                  <div className="text-[11px] text-slate-500 font-bold mb-1">जनपद (District)</div>
+                  <div className="font-semibold text-slate-900">{selectedUserDetail.district}</div>
+                </div>
+                <div className="p-3 rounded-xl border border-slate-200">
+                  <div className="text-[11px] text-slate-500 font-bold mb-1">विभाग (Department)</div>
+                  <div className="font-semibold text-slate-900">{selectedUserDetail.department}</div>
+                </div>
+                <div className="p-3 rounded-xl border border-slate-200">
+                  <div className="text-[11px] text-slate-500 font-bold mb-1">साइन-अप तिथि</div>
+                  <div className="font-semibold text-slate-900">
+                    {formatUserTimestamp(selectedUserDetail.createdAt, selectedUserDetail.joinedDate)}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl border border-slate-200">
+                  <div className="text-[11px] text-slate-500 font-bold mb-1">अंतिम लॉगिन समय</div>
+                  <div className="font-semibold text-slate-900">
+                    {formatUserTimestamp(selectedUserDetail.lastLoginAt, 'लॉगिन रिकॉर्ड शेष')}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => void handleToggleUserVerify(selectedUserDetail)}
+                  className="px-4 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs cursor-pointer"
+                >
+                  {selectedUserDetail.isVerified ? 'सत्यापन हटाएं' : 'सत्यापित करें'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedUserDetail(null)}
+                  className="px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs cursor-pointer"
+                >
+                  बंद करें
                 </button>
               </div>
             </div>

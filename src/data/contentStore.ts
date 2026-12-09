@@ -8,27 +8,39 @@ const DEPARTMENTS_STORAGE_KEY = 'uposn_departments_v1';
 const TICKER_STORAGE_KEY = 'uposn_ticker_v4';
 const FAQS_STORAGE_KEY = 'uposn_faqs_v1';
 
+let cachedNews: NewsItem[] | null = null;
+let cachedOrders: GovernmentOrder[] | null = null;
+let cachedDepartments: Department[] | null = null;
+let cachedTicker: string[] | null = null;
+let cachedFaqs: FAQItem[] | null = null;
+
 export function getStoredNews(): NewsItem[] {
+  if (cachedNews) return cachedNews;
   try {
     const raw = localStorage.getItem(NEWS_STORAGE_KEY) || localStorage.getItem('uposn_news_data_v6') || localStorage.getItem('uposn_news_data_v5') || localStorage.getItem('uposn_news_data_v4');
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        // Ensure all new official posts from NEWS_DATA exist in the array or update modified posts
         const freshMap = new Map(NEWS_DATA.map((item: NewsItem) => [item.id, item]));
+        let changed = !localStorage.getItem(NEWS_STORAGE_KEY);
         const updatedParsed = parsed.map((item: NewsItem) => {
-          if (freshMap.has(item.id)) {
-            return freshMap.get(item.id)!;
+          const fresh = freshMap.get(item.id);
+          if (fresh) {
+            if (item.title !== fresh.title || item.featuredImage !== fresh.featuredImage || item.publicationDate !== fresh.publicationDate) {
+              changed = true;
+            }
+            return fresh;
           }
           return item;
         });
         const existingIds = new Set(updatedParsed.map((item: NewsItem) => item.id));
         const missingNewItems = NEWS_DATA.filter(n => !existingIds.has(n.id));
+        if (missingNewItems.length > 0) changed = true;
         const combined = [...missingNewItems, ...updatedParsed];
 
-        // Automatically replace any outdated or mismatched photo with the relevant secretariat meeting photo
         const sanitized = combined.map((item: NewsItem) => {
-          if (item.featuredImage && (item.featuredImage.includes('photo-1541872703-74c5e44368f9') || item.id === 'news-1' && item.featuredImage.includes('photo-1541872703'))) {
+          if (item.featuredImage && (item.featuredImage.includes('photo-1541872703-74c5e44368f9') || (item.id === 'news-1' && item.featuredImage.includes('photo-1541872703')))) {
+            changed = true;
             return {
               ...item,
               featuredImage: 'https://images.unsplash.com/photo-1517048676732-d65bc937f952?auto=format&fit=crop&w=1200&q=80',
@@ -36,17 +48,22 @@ export function getStoredNews(): NewsItem[] {
           }
           return item;
         });
-        localStorage.setItem(NEWS_STORAGE_KEY, JSON.stringify(sanitized));
+        if (changed) {
+          localStorage.setItem(NEWS_STORAGE_KEY, JSON.stringify(sanitized));
+        }
+        cachedNews = sanitized;
         return sanitized;
       }
     }
   } catch (e) {
     console.error('Error reading stored news', e);
   }
+  cachedNews = NEWS_DATA;
   return NEWS_DATA;
 }
 
 export function saveStoredNews(news: NewsItem[]) {
+  cachedNews = news;
   try {
     localStorage.setItem(NEWS_STORAGE_KEY, JSON.stringify(news));
   } catch (e) {
@@ -55,32 +72,41 @@ export function saveStoredNews(news: NewsItem[]) {
 }
 
 export function getStoredGovOrders(): GovernmentOrder[] {
+  if (cachedOrders) return cachedOrders;
   try {
     const raw = localStorage.getItem(GOV_ORDERS_STORAGE_KEY) || localStorage.getItem('uposn_gov_orders_v1');
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
         const freshMap = new Map(GOV_ORDERS_DATA.map((item: GovernmentOrder) => [item.id, item]));
+        let changed = !localStorage.getItem(GOV_ORDERS_STORAGE_KEY);
         const updatedParsed = parsed.map((item: GovernmentOrder) => {
-          if (freshMap.has(item.id)) {
-            return freshMap.get(item.id)!;
+          const fresh = freshMap.get(item.id);
+          if (fresh) {
+            return fresh;
           }
           return item;
         });
         const existingIds = new Set(updatedParsed.map((item: GovernmentOrder) => item.id));
         const missingNewOrders = GOV_ORDERS_DATA.filter(o => !existingIds.has(o.id));
+        if (missingNewOrders.length > 0) changed = true;
         const combined = [...missingNewOrders, ...updatedParsed];
-        localStorage.setItem(GOV_ORDERS_STORAGE_KEY, JSON.stringify(combined));
+        if (changed) {
+          localStorage.setItem(GOV_ORDERS_STORAGE_KEY, JSON.stringify(combined));
+        }
+        cachedOrders = combined;
         return combined;
       }
     }
   } catch (e) {
     console.error('Error reading stored orders', e);
   }
+  cachedOrders = GOV_ORDERS_DATA;
   return GOV_ORDERS_DATA;
 }
 
 export function saveStoredGovOrders(orders: GovernmentOrder[]) {
+  cachedOrders = orders;
   try {
     localStorage.setItem(GOV_ORDERS_STORAGE_KEY, JSON.stringify(orders));
   } catch (e) {
@@ -89,21 +115,25 @@ export function saveStoredGovOrders(orders: GovernmentOrder[]) {
 }
 
 export function getStoredDepartments(): Department[] {
+  if (cachedDepartments) return cachedDepartments;
   try {
     const raw = localStorage.getItem(DEPARTMENTS_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
+        cachedDepartments = parsed;
         return parsed;
       }
     }
   } catch (e) {
     console.error('Error reading stored departments', e);
   }
+  cachedDepartments = DEPARTMENTS_DATA;
   return DEPARTMENTS_DATA;
 }
 
 export function saveStoredDepartments(departments: Department[]) {
+  cachedDepartments = departments;
   try {
     localStorage.setItem(DEPARTMENTS_STORAGE_KEY, JSON.stringify(departments));
   } catch (e) {
@@ -112,21 +142,25 @@ export function saveStoredDepartments(departments: Department[]) {
 }
 
 export function getStoredTicker(): string[] {
+  if (cachedTicker) return cachedTicker;
   try {
     const raw = localStorage.getItem(TICKER_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
+        cachedTicker = parsed;
         return parsed;
       }
     }
   } catch (e) {
     console.error('Error reading stored ticker', e);
   }
+  cachedTicker = BREAKING_NEWS_ITEMS;
   return BREAKING_NEWS_ITEMS;
 }
 
 export function saveStoredTicker(items: string[]) {
+  cachedTicker = items;
   try {
     localStorage.setItem(TICKER_STORAGE_KEY, JSON.stringify(items));
   } catch (e) {
@@ -135,21 +169,25 @@ export function saveStoredTicker(items: string[]) {
 }
 
 export function getStoredFaqs(): FAQItem[] {
+  if (cachedFaqs) return cachedFaqs;
   try {
     const raw = localStorage.getItem(FAQS_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
+        cachedFaqs = parsed;
         return parsed;
       }
     }
   } catch (e) {
     console.error('Error reading stored FAQs', e);
   }
+  cachedFaqs = FAQS_DATA;
   return FAQS_DATA;
 }
 
 export function saveStoredFaqs(faqs: FAQItem[]) {
+  cachedFaqs = faqs;
   try {
     localStorage.setItem(FAQS_STORAGE_KEY, JSON.stringify(faqs));
   } catch (e) {

@@ -21,7 +21,7 @@ import {
 import { BrandLogo } from './BrandLogo';
 import { Newsletter } from './Newsletter';
 import { PageView, UserProfile } from '../types';
-import { authService } from '../services/authService';
+import { isAdminSessionUser } from '../services/authSessionHelpers';
 import { useLanguage } from '../context/LanguageContext';
 
 interface FooterProps {
@@ -37,7 +37,7 @@ export const Footer: React.FC<FooterProps> = ({
   onOpenAdminAccess, 
   currentUser 
 }) => {
-  const isAdmin = authService.isAdminUser(currentUser);
+  const isAdmin = isAdminSessionUser(currentUser);
 
   let isEnglish = false;
   let t = (k: string, fb?: string) => fb || k;

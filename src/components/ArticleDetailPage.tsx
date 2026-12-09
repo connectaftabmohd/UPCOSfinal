@@ -494,8 +494,16 @@ export const ArticleDetailPage: React.FC<ArticleDetailPageProps> = ({
               }`}
             >
               <img
-                src={article.featuredImage}
+                src={
+                  article.featuredImage?.includes('images.unsplash.com/')
+                    ? article.featuredImage.replace(/w=\d+/, 'w=960').replace(/q=\d+/, 'q=78') + (article.featuredImage.includes('fm=') ? '' : '&fm=webp')
+                    : article.featuredImage
+                }
                 alt={article.title}
+                width={960}
+                height={540}
+                fetchPriority="high"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 onLoad={(e) => {
                   const img = e.currentTarget;
@@ -506,7 +514,7 @@ export const ArticleDetailPage: React.FC<ArticleDetailPageProps> = ({
                   }
                 }}
                 onError={(e) => {
-                  (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?auto=format&fit=crop&w=1200&q=80';
+                  (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?auto=format&fit=crop&w=960&q=75&fm=webp';
                 }}
                 className={
                   isPortraitImage

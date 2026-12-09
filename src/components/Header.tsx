@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { PageView, UserProfile } from '../types';
-import { authService } from '../services/authService';
+import { isAdminSessionUser } from '../services/authSessionHelpers';
 import { useLanguage } from '../context/LanguageContext';
 
 interface HeaderProps {
@@ -80,7 +80,7 @@ export const Header: React.FC<HeaderProps> = ({
     else if (onToggleLang) onToggleLang();
     else ctxToggleLang();
   };
-  const isAdmin = authService.isAdminUser(currentUser);
+  const isAdmin = isAdminSessionUser(currentUser);
 
   const navLinks = [
     { label: currentLang === 'hi' ? 'ताज़ा खबरें' : 'Latest News', path: '/news', view: { type: 'news-list' } as PageView, icon: Newspaper },

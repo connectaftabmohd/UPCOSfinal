@@ -5,6 +5,7 @@
 
 import { dbService, StoredUserRecord } from './dbService';
 import { supabaseService } from './supabaseService';
+import type { AdminUserRecord } from '../types';
 import {
   buildSessionCookieHeader,
   checkRateLimit,
@@ -86,6 +87,23 @@ async function updateUserAnyStore(
     if (remoteUpdated) return remoteUpdated;
   }
   return localUpdated;
+}
+
+function recordUserLoginActivity(user: StoredUserRecord, method: string): void {
+  const now = new Date().toISOString();
+  try {
+    dbService.upsertLocalUser({
+      ...user,
+      createdAt: user.createdAt || now,
+      lastLoginAt: now,
+      lastLoginMethod: method
+    });
+  } catch {
+    // Non-fatal on read-only serverless fs
+  }
+  if (supabaseService.isConfigured()) {
+    void supabaseService.touchUserActivity(user.id);
+  }
 }
 
 export async function handleAdminStatus(): Promise<AuthRouteResponse> {
@@ -192,7 +210,8 @@ async function syncSupabaseUserRecord(sbUser: {
       'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
     isVerified: Boolean(sbUser.emailConfirmed || meta.isVerified),
     role: 'user',
-    joinedDate: meta.joinedDate || 'हाल ही में'
+    joinedDate: meta.joinedDate || 'हाल ही में',
+    createdAt: new Date().toISOString()
   };
 
   await createUserAnyStore(newUser);
@@ -223,6 +242,7 @@ export async function handleSupabaseSessionSync(req: AuthRouteRequest): Promise<
   }
 
   const userRecord = await syncSupabaseUserRecord(sbUser);
+  recordUserLoginActivity(userRecord, 'supabase-auth');
   const sessionToken = createSessionToken(userRecord.id, userRecord.role || 'user');
 
   return {
@@ -413,6 +433,7 @@ export async function handleAuthRegister(req: AuthRouteRequest): Promise<AuthRou
     return { status: 409, body: { success: false, error: 'यह ईमेल पहले से पंजीकृत है। कृपया लॉगिन करें।' } };
   }
 
+  const now = new Date().toISOString();
   const { hash, salt } = hashPassword(cleanPassword);
   const newUser: StoredUserRecord = {
     id: cleanSupabaseId ? `sb-${cleanSupabaseId}` : `usr-${Date.now()}`,
@@ -430,7 +451,10 @@ export async function handleAuthRegister(req: AuthRouteRequest): Promise<AuthRou
     avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
     isVerified: Boolean(cleanSupabaseId && !requiresEmailConfirmation),
     role: 'user',
-    joinedDate: 'हाल ही में'
+    joinedDate: 'हाल ही में',
+    createdAt: now,
+    lastLoginAt: requiresEmailConfirmation ? undefined : now,
+    lastLoginMethod: requiresEmailConfirmation ? undefined : cleanEmail ? 'email-password' : 'mobile-password'
   };
 
   await createUserAnyStore(newUser);
@@ -535,6 +559,7 @@ export async function handleAuthLogin(req: AuthRouteRequest): Promise<AuthRouteR
       }
     }
 
+    recordUserLoginActivity(found, found.id.startsWith('sb-') ? 'supabase-password' : 'mobile-password');
     const token = createSessionToken(found.id, found.role || 'user');
     return {
       status: 200,
@@ -561,6 +586,7 @@ export async function handleAuthLogin(req: AuthRouteRequest): Promise<AuthRouteR
     }
     if (sbAuth.success && sbAuth.supabaseUserId) {
       const meta = sbAuth.userMetadata || {};
+      const now = new Date().toISOString();
       const { hash, salt } = hashPassword(cleanPass);
       const syncedUser: StoredUserRecord = {
         id: `sb-${sbAuth.supabaseUserId}`,
@@ -575,7 +601,10 @@ export async function handleAuthLogin(req: AuthRouteRequest): Promise<AuthRouteR
         avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
         isVerified: true,
         role: 'user',
-        joinedDate: 'हाल ही में'
+        joinedDate: 'हाल ही में',
+        createdAt: now,
+        lastLoginAt: now,
+        lastLoginMethod: 'supabase-password'
       };
       await createUserAnyStore(syncedUser);
       const token = createSessionToken(syncedUser.id, 'user');
@@ -664,6 +693,7 @@ export async function handleEmailOtpVerify(req: AuthRouteRequest): Promise<AuthR
   let userRecord = await findUserAnyStore(email);
   if (!userRecord) {
     const meta = verified.userMetadata || {};
+    const now = new Date().toISOString();
     userRecord = {
       id: verified.supabaseUserId ? `sb-${verified.supabaseUserId}` : `usr-${Date.now()}`,
       name: meta.name || email.split('@')[0],
@@ -675,13 +705,17 @@ export async function handleEmailOtpVerify(req: AuthRouteRequest): Promise<AuthR
       avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
       isVerified: true,
       role: 'user',
-      joinedDate: 'हाल ही में'
+      joinedDate: 'हाल ही में',
+      createdAt: now,
+      lastLoginAt: now,
+      lastLoginMethod: 'email-otp'
     };
     await createUserAnyStore(userRecord);
   } else if (!userRecord.isVerified) {
     userRecord = (await updateUserAnyStore(userRecord.id, { isVerified: true })) || userRecord;
   }
 
+  recordUserLoginActivity(userRecord, 'email-otp');
   const token = createSessionToken(userRecord.id, 'user');
   return {
     status: 200,
@@ -713,6 +747,7 @@ export async function handleAuthOtpLogin(req: AuthRouteRequest): Promise<AuthRou
 
   let userRecord = await findUserAnyStore(cleanMobile);
   if (!userRecord) {
+    const now = new Date().toISOString();
     userRecord = {
       id: `usr-${Date.now()}`,
       name: 'कर्मचारी साथी',
@@ -723,13 +758,17 @@ export async function handleAuthOtpLogin(req: AuthRouteRequest): Promise<AuthRou
       avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
       isVerified: true,
       role: 'user',
-      joinedDate: 'हाल ही में'
+      joinedDate: 'हाल ही में',
+      createdAt: now,
+      lastLoginAt: now,
+      lastLoginMethod: 'mobile-otp'
     };
     await createUserAnyStore(userRecord);
   } else if (!userRecord.isVerified) {
     userRecord = (await updateUserAnyStore(userRecord.id, { isVerified: true })) || userRecord;
   }
 
+  recordUserLoginActivity(userRecord, 'mobile-otp');
   const token = createSessionToken(userRecord.id, 'user');
   return {
     status: 200,
@@ -862,5 +901,247 @@ export function handleVerifyOtp(req: AuthRouteRequest): AuthRouteResponse {
   return {
     status: result.success ? 200 : 400,
     body: result
+  };
+}
+
+/**
+ * Admin-only Registered Users & Login Details Management
+ */
+export async function handleAdminGetUsers(req: AuthRouteRequest): Promise<AuthRouteResponse> {
+  const token = extractSessionToken(req.headers);
+  const session = validateSessionToken(token);
+  if (!session.valid || session.role !== 'admin') {
+    return { status: 401, body: { success: false, error: 'Unauthorized: Admin access required' } };
+  }
+
+  const [portalUsers, authUsers] = supabaseService.isConfigured()
+    ? await Promise.all([supabaseService.getAllUsers(), supabaseService.listAuthUsers()])
+    : [[], []];
+  const localUsers = dbService.getUsers();
+
+  const mergedMap = new Map<string, AdminUserRecord>();
+
+  const findExistingKey = (id: string, email?: string, mobile?: string): string | null => {
+    if (mergedMap.has(id)) return id;
+    const cleanEmail = email?.trim().toLowerCase();
+    const cleanMobile = (mobile || '').replace(/\D/g, '').slice(-10);
+    for (const [k, existing] of mergedMap.entries()) {
+      if (cleanEmail && existing.email?.toLowerCase() === cleanEmail) return k;
+      if (cleanMobile.length === 10 && existing.mobile === cleanMobile) return k;
+    }
+    return null;
+  };
+
+  // 1. Seed from Supabase relational portal_users
+  for (const u of portalUsers) {
+    const cleanMobile = (u.mobile || '').replace(/\D/g, '').slice(-10);
+    mergedMap.set(u.id, {
+      id: u.id,
+      name: u.name,
+      mobile: cleanMobile,
+      email: u.email,
+      district: u.district,
+      department: u.department,
+      designation: u.designation,
+      avatar: u.avatar,
+      role: u.role,
+      isVerified: Boolean(u.isVerified),
+      hasPassword: Boolean(u.hasPassword),
+      authProvider: u.id.startsWith('sb-') ? 'Supabase Auth' : 'Portal Account',
+      lastLoginMethod: undefined,
+      joinedDate: u.joinedDate || 'हाल ही में',
+      createdAt: u.createdAt,
+      lastLoginAt: u.updatedAt && u.updatedAt !== u.createdAt ? u.updatedAt : u.createdAt,
+      source: 'supabase'
+    });
+  }
+
+  // 2. Merge Supabase Auth users (provides accurate createdAt, lastSignInAt, confirmation status & provider)
+  for (const au of authUsers) {
+    const sbId = `sb-${au.supabaseUserId}`;
+    const meta = au.userMetadata || {};
+    const cleanEmail = au.email?.trim().toLowerCase();
+    const cleanMobile = (meta.mobile || au.phone || '').toString().replace(/\D/g, '').slice(-10);
+    const matchKey = findExistingKey(sbId, cleanEmail, cleanMobile);
+
+    const providerLabel =
+      au.provider === 'google'
+        ? 'Google / Supabase Auth'
+        : au.provider === 'phone'
+        ? 'Phone / Supabase Auth'
+        : 'Supabase Email Auth';
+
+    if (matchKey) {
+      const existing = mergedMap.get(matchKey)!;
+      mergedMap.set(matchKey, {
+        ...existing,
+        email: existing.email || cleanEmail,
+        mobile: existing.mobile || cleanMobile,
+        isVerified: existing.isVerified || au.emailConfirmed || au.phoneConfirmed,
+        authProvider: providerLabel,
+        createdAt: existing.createdAt || au.createdAt,
+        lastLoginAt: au.lastSignInAt || existing.lastLoginAt,
+        source: existing.source === 'local' ? 'synced' : existing.source
+      });
+    } else {
+      mergedMap.set(sbId, {
+        id: sbId,
+        name: (meta.name || (cleanEmail ? cleanEmail.split('@')[0] : 'कर्मचारी साथी')).toString(),
+        mobile: cleanMobile,
+        email: cleanEmail,
+        district: (meta.district || 'लखनऊ (Lucknow)').toString(),
+        department: (meta.department || 'चिकित्सा स्वास्थ्य एवं परिवार कल्याण (Health Dept)').toString(),
+        designation: (meta.designation || 'आउटसोर्सिंग कर्मचारी').toString(),
+        avatar: meta.avatar ? String(meta.avatar) : undefined,
+        role: 'user',
+        isVerified: Boolean(au.emailConfirmed || au.phoneConfirmed),
+        hasPassword: true,
+        authProvider: providerLabel,
+        lastLoginMethod: au.lastSignInAt ? 'supabase-auth' : undefined,
+        joinedDate: (meta.joinedDate || 'हाल ही में').toString(),
+        createdAt: au.createdAt,
+        lastLoginAt: au.lastSignInAt || au.createdAt,
+        source: 'supabase'
+      });
+    }
+  }
+
+  // 3. Merge local db.json users (adds local login timestamps, login method, and local-only users)
+  for (const lu of localUsers) {
+    const cleanMobile = (lu.mobile || '').replace(/\D/g, '').slice(-10);
+    const matchKey = findExistingKey(lu.id, lu.email, cleanMobile);
+    if (matchKey) {
+      const existing = mergedMap.get(matchKey)!;
+      const latestLogin =
+        lu.lastLoginAt && (!existing.lastLoginAt || lu.lastLoginAt > existing.lastLoginAt)
+          ? lu.lastLoginAt
+          : existing.lastLoginAt;
+      mergedMap.set(matchKey, {
+        ...existing,
+        mobile: existing.mobile || cleanMobile,
+        email: existing.email || lu.email,
+        isVerified: existing.isVerified || Boolean(lu.isVerified),
+        hasPassword: existing.hasPassword || Boolean(lu.passwordHash),
+        lastLoginMethod: lu.lastLoginMethod || existing.lastLoginMethod,
+        createdAt: existing.createdAt || lu.createdAt,
+        lastLoginAt: latestLogin,
+        source: 'synced'
+      });
+    } else {
+      mergedMap.set(lu.id, {
+        id: lu.id,
+        name: lu.name,
+        mobile: cleanMobile,
+        email: lu.email,
+        district: lu.district,
+        department: lu.department,
+        designation: lu.designation,
+        avatar: lu.avatar,
+        role: lu.role,
+        isVerified: Boolean(lu.isVerified),
+        hasPassword: Boolean(lu.passwordHash),
+        authProvider: lu.lastLoginMethod === 'mobile-otp'
+          ? 'Mobile OTP'
+          : lu.lastLoginMethod === 'email-otp'
+          ? 'Email OTP'
+          : lu.passwordHash
+          ? 'Mobile / Email Password'
+          : 'OTP Account',
+        lastLoginMethod: lu.lastLoginMethod,
+        joinedDate: lu.joinedDate || 'हाल ही में',
+        createdAt: lu.createdAt,
+        lastLoginAt: lu.lastLoginAt || lu.createdAt,
+        source: 'local'
+      });
+    }
+  }
+
+  const users = Array.from(mergedMap.values()).sort((a, b) => {
+    const timeA = Date.parse(a.lastLoginAt || a.createdAt || '') || 0;
+    const timeB = Date.parse(b.lastLoginAt || b.createdAt || '') || 0;
+    return timeB - timeA;
+  });
+
+  const stats = {
+    total: users.length,
+    verified: users.filter((u) => u.isVerified).length,
+    withPassword: users.filter((u) => u.hasPassword).length,
+    supabaseCount: users.filter((u) => u.source === 'supabase' || u.source === 'synced').length,
+    localCount: users.filter((u) => u.source === 'local' || u.source === 'synced').length,
+    hasServiceRoleKey: supabaseService.hasServiceRoleKey()
+  };
+
+  return {
+    status: 200,
+    body: {
+      success: true,
+      users,
+      stats
+    }
+  };
+}
+
+export async function handleAdminToggleUserVerification(req: AuthRouteRequest): Promise<AuthRouteResponse> {
+  if (!isRequestOriginAllowed(req.headers)) {
+    return { status: 403, body: { success: false, error: 'Forbidden origin' } };
+  }
+  const token = extractSessionToken(req.headers);
+  const session = validateSessionToken(token);
+  if (!session.valid || session.role !== 'admin') {
+    return { status: 401, body: { success: false, error: 'Unauthorized: Admin access required' } };
+  }
+
+  const userId = typeof req.body?.userId === 'string' ? req.body.userId.trim() : '';
+  const isVerified = Boolean(req.body?.isVerified);
+  if (!userId) {
+    return { status: 400, body: { success: false, error: 'userId is required' } };
+  }
+
+  const updated = await updateUserAnyStore(userId, { isVerified });
+  if (!updated && !supabaseService.isConfigured()) {
+    return { status: 404, body: { success: false, error: 'User not found' } };
+  }
+
+  return {
+    status: 200,
+    body: {
+      success: true,
+      userId,
+      isVerified
+    }
+  };
+}
+
+export async function handleAdminDeleteUser(req: AuthRouteRequest): Promise<AuthRouteResponse> {
+  if (!isRequestOriginAllowed(req.headers)) {
+    return { status: 403, body: { success: false, error: 'Forbidden origin' } };
+  }
+  const token = extractSessionToken(req.headers);
+  const session = validateSessionToken(token);
+  if (!session.valid || session.role !== 'admin') {
+    return { status: 401, body: { success: false, error: 'Unauthorized: Admin access required' } };
+  }
+
+  const userId = typeof req.body?.userId === 'string' ? req.body.userId.trim() : '';
+  if (!userId) {
+    return { status: 400, body: { success: false, error: 'userId is required' } };
+  }
+  if (userId === 'admin-aftab') {
+    return { status: 403, body: { success: false, error: 'Admin account cannot be deleted' } };
+  }
+
+  const localDeleted = dbService.deleteUser(userId);
+  const remoteDeleted = supabaseService.isConfigured() ? await supabaseService.deleteUser(userId) : false;
+
+  if (!localDeleted && !remoteDeleted) {
+    return { status: 404, body: { success: false, error: 'User not found in database' } };
+  }
+
+  return {
+    status: 200,
+    body: {
+      success: true,
+      userId
+    }
   };
 }

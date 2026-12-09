@@ -151,6 +151,26 @@ export interface UserProfile {
   savedNewsIds?: string[];
 }
 
+export interface AdminUserRecord {
+  id: string;
+  name: string;
+  mobile: string;
+  email?: string;
+  district: string;
+  department: string;
+  designation: string;
+  avatar?: string;
+  role: 'admin' | 'user';
+  isVerified: boolean;
+  hasPassword: boolean;
+  authProvider: string;
+  lastLoginMethod?: string;
+  joinedDate: string;
+  createdAt?: string;
+  lastLoginAt?: string;
+  source: 'supabase' | 'local' | 'synced';
+}
+
 export type PageView = 
   | { type: 'home' }
   | { type: 'news-list'; category?: string; department?: string }

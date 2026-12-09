@@ -49,6 +49,9 @@ export interface StoredUserRecord {
   isVerified?: boolean;
   role: 'admin' | 'user';
   joinedDate: string;
+  createdAt?: string;
+  lastLoginAt?: string;
+  lastLoginMethod?: string;
 }
 
 export interface AdminCredentialRecord {
@@ -351,6 +354,35 @@ export const dbService = {
     db.users[idx] = { ...db.users[idx], ...updates };
     persistDb();
     return db.users[idx];
+  },
+
+  getUsers(): StoredUserRecord[] {
+    const db = ensureInitialDatabase();
+    return db.users;
+  },
+
+  upsertLocalUser(user: StoredUserRecord): StoredUserRecord {
+    const db = ensureInitialDatabase();
+    const idx = db.users.findIndex(u => u.id === user.id);
+    if (idx >= 0) {
+      db.users[idx] = { ...db.users[idx], ...user };
+      persistDb();
+      return db.users[idx];
+    }
+    db.users.unshift(user);
+    persistDb();
+    return user;
+  },
+
+  deleteUser(id: string): boolean {
+    const db = ensureInitialDatabase();
+    const before = db.users.length;
+    db.users = db.users.filter(u => u.id !== id);
+    if (db.users.length < before) {
+      persistDb();
+      return true;
+    }
+    return false;
   },
 
   updateUserPasswordByMobile(mobile: string, passwordHash: string, salt: string): StoredUserRecord | undefined {

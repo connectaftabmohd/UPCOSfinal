@@ -23,7 +23,7 @@ import { BreakingNewsTicker } from './components/BreakingNewsTicker';
 import { StatewideCommunityHero } from './components/StatewideCommunityHero';
 import { WhyJoinSection } from './components/WhyJoinSection';
 import { HomeHero } from './components/HomeHero';
-import { GovOrdersSection } from './components/GovOrdersSection';
+const GovOrdersSection = lazy(() => import('./components/GovOrdersSection').then((m) => ({ default: m.GovOrdersSection })));
 import { DepartmentsSection } from './components/DepartmentsSection';
 import { EmployeeHubSection } from './components/EmployeeHubSection';
 import { SourceReferenceBox } from './components/SourceReferenceBox';
@@ -32,7 +32,7 @@ import { MobileBottomNav } from './components/MobileBottomNav';
 import { AdPlacement } from './components/AdPlacement';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
 
-// Pages & Modals (Lazy-loaded to reduce initial main-thread parse/FID)
+// Pages & Modals (Lazy-loaded to reduce initial main-thread parse/TBT)
 const SearchModal = lazy(() => import('./components/SearchModal').then((m) => ({ default: m.SearchModal })));
 const ArticleDetailPage = lazy(() => import('./components/ArticleDetailPage').then((m) => ({ default: m.ArticleDetailPage })));
 const GovOrderDetailPage = lazy(() => import('./components/GovOrderDetailPage').then((m) => ({ default: m.GovOrderDetailPage })));
@@ -44,13 +44,12 @@ const AdminCMS = lazy(() => import('./components/AdminCMS').then((m) => ({ defau
 const CommunityFeedPage = lazy(() => import('./components/CommunityFeedPage').then((m) => ({ default: m.CommunityFeedPage })));
 const BloggerThemeExportModal = lazy(() => import('./components/BloggerThemeExportModal').then((m) => ({ default: m.BloggerThemeExportModal })));
 const SewayojanSyncModal = lazy(() => import('./components/SewayojanSyncModal').then((m) => ({ default: m.SewayojanSyncModal })));
-import { AuthModal } from './components/AuthModal';
+const AuthModal = lazy(() => import('./components/AuthModal').then((m) => ({ default: m.AuthModal })));
 const UserProfileModal = lazy(() => import('./components/UserProfileModal').then((m) => ({ default: m.UserProfileModal })));
 const AdminAccessModal = lazy(() => import('./components/AdminAccessModal').then((m) => ({ default: m.AdminAccessModal })));
 const NotFoundPage = lazy(() => import('./components/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 const SitemapPage = lazy(() => import('./components/SitemapPage').then((m) => ({ default: m.SitemapPage })));
-import { initializeAutoSyncEngine } from './services/sewayojanSyncService';
-import { authService } from './services/authService';
+import { getStoredCurrentUser, isAdminSessionUser } from './services/authSessionHelpers';
 import { UserProfile } from './types';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
 import {
@@ -452,7 +451,7 @@ function MainApp() {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isAdminAccessModalOpen, setIsAdminAccessModalOpen] = useState(false);
   const { language, toggleLanguage } = useLanguage();
-  const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => authService.getCurrentUser());
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => getStoredCurrentUser());
 
   // Load data from contentStore & server
   const [news, setNews] = useState<NewsItem[]>(() => contentStore.getNews());
@@ -643,11 +642,14 @@ function MainApp() {
     return { type: 'home' };
   }, [location.pathname]);
 
-  // Lifecycle listeners (deferred non-critical work to keep initial FID < 50ms)
+  // Lifecycle listeners (deferred non-critical work to keep initial TBT/INP < 50ms)
   useEffect(() => {
     let cleanupSync: (() => void) | undefined;
+    let unsubAuth: (() => void) | undefined;
+    let unsubRecovery: (() => void) | undefined;
     let idleId: number | undefined;
     let timerId: number | undefined;
+    let cancelled = false;
 
     const hasAuthRedirectParams =
       typeof window !== 'undefined' &&
@@ -656,15 +658,34 @@ function MainApp() {
         window.location.search.includes('code='));
 
     const runDeferredInit = () => {
-      authService.verifyServerSession().then((u) => {
-        if (u) setCurrentUser(u);
-      });
+      import('./services/authService')
+        .then(({ authService }) => {
+          if (cancelled) return;
+          unsubAuth = authService.subscribe((u) => {
+            setCurrentUser(u);
+          });
+          unsubRecovery = authService.subscribePasswordRecovery(() => {
+            setIsPasswordRecoveryMode(true);
+            setIsAuthModalOpen(true);
+          });
+          authService.verifyServerSession().then((u) => {
+            if (!cancelled && u) setCurrentUser(u);
+          });
+        })
+        .catch(() => {});
+
       contentStore.fetchFromServer().then((updated) => {
-        if (updated) refreshData();
+        if (!cancelled && updated) refreshData();
       });
-      cleanupSync = initializeAutoSyncEngine(() => {
-        refreshData();
-      });
+
+      import('./services/sewayojanSyncService')
+        .then(({ initializeAutoSyncEngine }) => {
+          if (cancelled) return;
+          cleanupSync = initializeAutoSyncEngine(() => {
+            refreshData();
+          });
+        })
+        .catch(() => {});
     };
 
     const win = typeof window !== 'undefined' ? window : undefined;
@@ -676,15 +697,6 @@ function MainApp() {
       timerId = win.setTimeout(runDeferredInit, 600);
     }
 
-    const unsubAuth = authService.subscribe((u) => {
-      setCurrentUser(u);
-    });
-
-    const unsubRecovery = authService.subscribePasswordRecovery(() => {
-      setIsPasswordRecoveryMode(true);
-      setIsAuthModalOpen(true);
-    });
-
     // Keyboard shortcut for Admin Access: Ctrl+Shift+A or Cmd+Shift+A
     const handleKeyDown = (e: KeyboardEvent) => {
       const isCmdOrCtrl = e.ctrlKey || e.metaKey;
@@ -693,7 +705,7 @@ function MainApp() {
         (e.altKey && (e.key === 'a' || e.key === 'A'))
       ) {
         e.preventDefault();
-        if (authService.isAdminUser()) {
+        if (isAdminSessionUser()) {
           navigate('/admin');
         } else {
           setIsAdminAccessModalOpen(true);
@@ -703,7 +715,7 @@ function MainApp() {
 
     const checkAdminHash = () => {
       if (window.location.hash === '#admin') {
-        if (authService.isAdminUser()) {
+        if (isAdminSessionUser()) {
           navigate('/admin');
         } else {
           setIsAdminAccessModalOpen(true);
@@ -716,13 +728,14 @@ function MainApp() {
     checkAdminHash();
 
     return () => {
+      cancelled = true;
       if (idleId && win && 'cancelIdleCallback' in win) {
         (win as Window & { cancelIdleCallback: (id: number) => void }).cancelIdleCallback(idleId);
       }
       if (timerId && win) win.clearTimeout(timerId);
       if (cleanupSync) cleanupSync();
-      unsubAuth();
-      unsubRecovery();
+      if (unsubAuth) unsubAuth();
+      if (unsubRecovery) unsubRecovery();
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('hashchange', checkAdminHash);
     };
@@ -1056,7 +1069,9 @@ function MainApp() {
         currentUser={currentUser}
         onOpenAuthModal={() => setIsAuthModalOpen(true)}
         onOpenProfileModal={() => setIsProfileModalOpen(true)}
-        onLogout={() => authService.logout()}
+        onLogout={() => {
+          import('./services/authService').then(({ authService }) => authService.logout());
+        }}
       />
 
       {/* Google AdSense Top Leaderboard Slot (Only on verified editorial pages when real slot configured) */}
@@ -1300,59 +1315,71 @@ function MainApp() {
         currentUser={currentUser}
       />
 
-      {/* Modals */}
+      {/* Modals (Mounted on-demand so unused modal JS chunks never load on first paint) */}
       <Suspense fallback={null}>
-      <AdminAccessModal
-        isOpen={isAdminAccessModalOpen}
-        onClose={() => setIsAdminAccessModalOpen(false)}
-        onSuccess={(adminUser) => {
-          setCurrentUser(adminUser);
-        }}
-        onNavigate={handleNavigate}
-      />
+      {isAdminAccessModalOpen && (
+        <AdminAccessModal
+          isOpen={isAdminAccessModalOpen}
+          onClose={() => setIsAdminAccessModalOpen(false)}
+          onSuccess={(adminUser) => {
+            setCurrentUser(adminUser);
+          }}
+          onNavigate={handleNavigate}
+        />
+      )}
 
-      <SearchModal
-        isOpen={isSearchModalOpen}
-        onClose={() => setIsSearchModalOpen(false)}
-        news={news}
-        orders={orders}
-        departments={departments}
-        onNavigate={handleNavigate}
-      />
+      {isSearchModalOpen && (
+        <SearchModal
+          isOpen={isSearchModalOpen}
+          onClose={() => setIsSearchModalOpen(false)}
+          news={news}
+          orders={orders}
+          departments={departments}
+          onNavigate={handleNavigate}
+        />
+      )}
 
-      <BloggerThemeExportModal
-        isOpen={isBloggerModalOpen}
-        onClose={() => setIsBloggerModalOpen(false)}
-      />
+      {isBloggerModalOpen && (
+        <BloggerThemeExportModal
+          isOpen={isBloggerModalOpen}
+          onClose={() => setIsBloggerModalOpen(false)}
+        />
+      )}
 
-      <SewayojanSyncModal
-        isOpen={isSewayojanModalOpen}
-        onClose={() => setIsSewayojanModalOpen(false)}
-        onSyncSuccess={refreshData}
-      />
+      {isSewayojanModalOpen && (
+        <SewayojanSyncModal
+          isOpen={isSewayojanModalOpen}
+          onClose={() => setIsSewayojanModalOpen(false)}
+          onSyncSuccess={refreshData}
+        />
+      )}
 
-      <UserProfileModal
-        isOpen={isProfileModalOpen}
-        onClose={() => setIsProfileModalOpen(false)}
-        user={currentUser}
-        onLogout={() => {
-          authService.logout();
-        }}
-        onNavigate={handleNavigate}
-      />
+      {isProfileModalOpen && (
+        <UserProfileModal
+          isOpen={isProfileModalOpen}
+          onClose={() => setIsProfileModalOpen(false)}
+          user={currentUser}
+          onLogout={() => {
+            import('./services/authService').then(({ authService }) => authService.logout());
+          }}
+          onNavigate={handleNavigate}
+        />
+      )}
+
+      {isAuthModalOpen && (
+        <AuthModal
+          isOpen={isAuthModalOpen}
+          recoveryMode={isPasswordRecoveryMode}
+          onClose={() => {
+            setIsAuthModalOpen(false);
+            setIsPasswordRecoveryMode(false);
+          }}
+          onSuccess={(user) => {
+            setCurrentUser(user);
+          }}
+        />
+      )}
       </Suspense>
-
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        recoveryMode={isPasswordRecoveryMode}
-        onClose={() => {
-          setIsAuthModalOpen(false);
-          setIsPasswordRecoveryMode(false);
-        }}
-        onSuccess={(user) => {
-          setCurrentUser(user);
-        }}
-      />
 
       <MobileBottomNav
         currentView={currentView}

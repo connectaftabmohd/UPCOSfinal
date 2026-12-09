@@ -80,7 +80,7 @@ function isSchemaMissingOrRlsError(error: any): boolean {
   );
 }
 
-function mapRowToStoredUser(row: any): StoredUserRecord {
+function mapRowToStoredUser(row: any): StoredUserRecord & { hasPassword?: boolean; updatedAt?: string } {
   return {
     id: row.id,
     name: row.name,
@@ -94,7 +94,10 @@ function mapRowToStoredUser(row: any): StoredUserRecord {
     avatar: row.avatar || undefined,
     isVerified: Boolean(row.is_verified),
     role: row.role === 'admin' ? 'admin' : 'user',
-    joinedDate: row.joined_date || 'हाल ही में'
+    joinedDate: row.joined_date || 'हाल ही में',
+    createdAt: row.created_at || undefined,
+    updatedAt: row.updated_at || undefined,
+    hasPassword: Boolean(row.password_hash)
   };
 }
 
@@ -152,6 +155,57 @@ export const supabaseService = {
       return !error;
     } catch {
       return false;
+    }
+  },
+
+  hasServiceRoleKey(): boolean {
+    return Boolean(getSupabaseEnv().serviceKey);
+  },
+
+  async listAuthUsers(): Promise<
+    Array<{
+      supabaseUserId: string;
+      email?: string;
+      phone?: string;
+      createdAt?: string;
+      lastSignInAt?: string;
+      emailConfirmed: boolean;
+      phoneConfirmed: boolean;
+      provider: string;
+      providers: string[];
+      userMetadata: Record<string, any>;
+    }>
+  > {
+    const { url, serviceKey } = getSupabaseEnv();
+    if (!url || !serviceKey) return [];
+    const dbClient = getDbClient();
+    if (!dbClient) return [];
+
+    try {
+      const { data, error } = await dbClient.auth.admin.listUsers({ page: 1, perPage: 200 });
+      if (error || !data?.users) return [];
+      return data.users.map((u: any) => {
+        const appMeta = (u.app_metadata || {}) as Record<string, any>;
+        const providers = Array.isArray(appMeta.providers)
+          ? appMeta.providers.map(String)
+          : appMeta.provider
+          ? [String(appMeta.provider)]
+          : ['email'];
+        return {
+          supabaseUserId: u.id,
+          email: u.email || undefined,
+          phone: u.phone || undefined,
+          createdAt: u.created_at || undefined,
+          lastSignInAt: u.last_sign_in_at || undefined,
+          emailConfirmed: Boolean(u.email_confirmed_at),
+          phoneConfirmed: Boolean(u.phone_confirmed_at),
+          provider: String(appMeta.provider || providers[0] || 'email'),
+          providers,
+          userMetadata: (u.user_metadata || {}) as Record<string, any>
+        };
+      });
+    } catch {
+      return [];
     }
   },
 
@@ -505,6 +559,92 @@ export const supabaseService = {
     } catch {
       return null;
     }
+  },
+
+  async getAllUsers(): Promise<
+    Array<{
+      id: string;
+      name: string;
+      mobile: string;
+      email?: string;
+      district: string;
+      department: string;
+      designation: string;
+      avatar?: string;
+      isVerified: boolean;
+      role: 'admin' | 'user';
+      joinedDate: string;
+      createdAt?: string;
+      updatedAt?: string;
+      hasPassword: boolean;
+    }>
+  > {
+    const client = getDbClient();
+    if (!client) return [];
+
+    try {
+      const { data, error } = await client
+        .from('portal_users')
+        .select(
+          'id, name, mobile, email, password_hash, district, department, designation, avatar, is_verified, role, joined_date, created_at, updated_at'
+        )
+        .order('created_at', { ascending: false });
+      if (error || !data) return [];
+      return data.map((row: any) => ({
+        id: row.id,
+        name: row.name,
+        mobile: row.mobile || '',
+        email: row.email || undefined,
+        district: row.district || 'लखनऊ (Lucknow)',
+        department: row.department || 'चिकित्सा स्वास्थ्य एवं परिवार कल्याण (Health Dept)',
+        designation: row.designation || 'आउटसोर्सिंग कर्मचारी',
+        avatar: row.avatar || undefined,
+        isVerified: Boolean(row.is_verified),
+        role: row.role === 'admin' ? 'admin' : 'user',
+        joinedDate: row.joined_date || 'हाल ही में',
+        createdAt: row.created_at || undefined,
+        updatedAt: row.updated_at || undefined,
+        hasPassword: Boolean(row.password_hash)
+      }));
+    } catch {
+      return [];
+    }
+  },
+
+  async touchUserActivity(id: string): Promise<void> {
+    const client = getDbClient();
+    if (!client || !id) return;
+    try {
+      await client
+        .from('portal_users')
+        .update({ updated_at: new Date().toISOString() })
+        .eq('id', id);
+    } catch {
+      // Non-fatal activity touch
+    }
+  },
+
+  async deleteUser(id: string): Promise<boolean> {
+    const client = getDbClient();
+    if (!client || !id) return false;
+    let deleted = false;
+    try {
+      const { error } = await client.from('portal_users').delete().eq('id', id);
+      if (!error) deleted = true;
+    } catch {
+      // Ignored
+    }
+    const { serviceKey } = getSupabaseEnv();
+    if (serviceKey && id.startsWith('sb-')) {
+      try {
+        const cleanId = id.replace(/^sb-/, '');
+        const { error } = await client.auth.admin.deleteUser(cleanId);
+        if (!error) deleted = true;
+      } catch {
+        // Ignored
+      }
+    }
+    return deleted;
   },
 
   async saveContact(record: ContactMessage): Promise<boolean> {
