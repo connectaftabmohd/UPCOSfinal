@@ -122,9 +122,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         <button
           onClick={() => {
             if (currentUser) {
-              onOpenProfileModal();
+              onNavigate({ type: 'dashboard', tab: 'overview' });
             } else {
-              onOpenAuthModal();
+              onNavigate({ type: 'login' });
             }
           }}
           className="flex flex-col items-center justify-center min-w-[56px] py-0.5 cursor-pointer active:scale-95 transition-transform"

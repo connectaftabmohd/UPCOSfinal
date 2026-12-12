@@ -17,7 +17,10 @@ import {
   Bookmark,
   Bell,
   FileText,
-  Phone
+  Phone,
+  LayoutDashboard,
+  Edit3,
+  UserPlus
 } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import { PageView, UserProfile } from '../types';
@@ -187,35 +190,52 @@ export const Header: React.FC<HeaderProps> = ({
               {/* User Dropdown Menu */}
               {isUserMenuOpen && (
                 <div 
-                  className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-50 text-xs animate-in fade-in duration-100"
+                  className="absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-50 text-xs animate-in fade-in duration-100"
                   onMouseLeave={() => setIsUserMenuOpen(false)}
                 >
                   <div className="px-3.5 py-2.5 border-b border-slate-100 bg-slate-50/50">
                     <p className="font-bold text-slate-900 truncate">{currentUser.name}</p>
-                    <p className="text-[11px] text-slate-500 truncate">{currentUser.designation}</p>
-                    <p className="text-[10px] text-amber-700 font-semibold truncate mt-0.5">{currentUser.department.split('(')[0]}</p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {currentUser.employeeType || currentUser.designation}
+                    </p>
+                    {currentUser.department && (
+                      <p className="text-[10px] text-amber-700 font-semibold truncate mt-0.5">
+                        {currentUser.department.split('(')[0]}
+                      </p>
+                    )}
                   </div>
 
                   <button
                     onClick={() => {
                       setIsUserMenuOpen(false);
-                      if (onOpenProfileModal) onOpenProfileModal();
+                      handleNavClick({ type: 'dashboard', tab: 'overview' });
                     }}
                     className="w-full px-3.5 py-2 text-left hover:bg-slate-50 text-slate-700 font-semibold flex items-center gap-2 cursor-pointer"
                   >
                     <User className="w-4 h-4 text-blue-600" />
-                    <span>मेरी प्रोफाइल व आईडी</span>
+                    <span>{currentLang === 'hi' ? 'यूज़र प्रोफाइल (User Profile)' : 'User Profile'}</span>
                   </button>
 
                   <button
                     onClick={() => {
                       setIsUserMenuOpen(false);
-                      handleNavClick({ type: 'talk-corner' });
+                      handleNavClick({ type: 'dashboard', tab: 'overview' });
                     }}
                     className="w-full px-3.5 py-2 text-left hover:bg-slate-50 text-slate-700 font-semibold flex items-center gap-2 cursor-pointer"
                   >
-                    <MessageSquareQuote className="w-4 h-4 text-amber-600" />
-                    <span>कम्युनिटी फोरम चर्चाएं</span>
+                    <LayoutDashboard className="w-4 h-4 text-indigo-600" />
+                    <span>{currentLang === 'hi' ? 'मेरा डैशबोर्ड (My Dashboard)' : 'My Dashboard'}</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      setIsUserMenuOpen(false);
+                      handleNavClick({ type: 'dashboard', tab: 'edit' });
+                    }}
+                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 text-slate-700 font-semibold flex items-center gap-2 cursor-pointer"
+                  >
+                    <Edit3 className="w-4 h-4 text-emerald-600" />
+                    <span>{currentLang === 'hi' ? 'प्रोफाइल संपादित करें (Edit Profile)' : 'Edit Profile'}</span>
                   </button>
 
                   <button
@@ -225,8 +245,8 @@ export const Header: React.FC<HeaderProps> = ({
                     }}
                     className="w-full px-3.5 py-2 text-left hover:bg-slate-50 text-slate-700 font-semibold flex items-center gap-2 cursor-pointer"
                   >
-                    <Bookmark className="w-4 h-4 text-emerald-600" />
-                    <span>सहेजी गई सामग्री</span>
+                    <Bookmark className="w-4 h-4 text-amber-600" />
+                    <span>{currentLang === 'hi' ? 'सहेजी गई सामग्री / ID कार्ड' : 'Saved Items & ID Card'}</span>
                   </button>
 
                   <div className="border-t border-slate-100 my-1" />
@@ -239,20 +259,38 @@ export const Header: React.FC<HeaderProps> = ({
                     className="w-full px-3.5 py-2 text-left hover:bg-rose-50 text-rose-600 font-semibold flex items-center gap-2 cursor-pointer"
                   >
                     <LogOut className="w-4 h-4" />
-                    <span>लॉगआउट करें</span>
+                    <span>{currentLang === 'hi' ? 'लॉगआउट (Logout)' : 'Logout'}</span>
                   </button>
                 </div>
               )}
             </div>
           ) : (
-            <button
-              onClick={onOpenAuthModal}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:bg-amber-500 text-slate-950 font-bold text-xs transition border border-amber-600/30 cursor-pointer shadow-2xs select-none"
-              title="कर्मचारी लॉगिन / पंजीकरण"
-            >
-              <User className="w-3.5 h-3.5 text-slate-950" />
-              <span>लॉगिन</span>
-            </button>
+            <div className="flex items-center gap-1.5">
+              <a
+                href="/login"
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleNavClick({ type: 'login' });
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition border border-slate-300/80 cursor-pointer shadow-2xs select-none"
+                title="Login to UPCOS Portal"
+              >
+                <User className="w-3.5 h-3.5 text-blue-800" />
+                <span>{currentLang === 'hi' ? 'लॉगिन' : 'Login'}</span>
+              </a>
+              <a
+                href="/register"
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleNavClick({ type: 'register' });
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:bg-amber-500 text-slate-950 font-bold text-xs transition border border-amber-600/30 cursor-pointer shadow-2xs select-none"
+                title="Register New Account"
+              >
+                <UserPlus className="w-3.5 h-3.5 text-slate-950" />
+                <span>{currentLang === 'hi' ? 'रजिस्टर' : 'Register'}</span>
+              </a>
+            </div>
           )}
 
           {/* Admin Portal Quick Link - Rendered ONLY for admin/me */}
@@ -374,12 +412,12 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* User Profile Avatar with green check (or Login icon when logged out) */}
           {currentUser ? (
-            <div
-              onClick={() => {
-                if (onOpenProfileModal) onOpenProfileModal();
-              }}
+            <button
+              type="button"
+              onClick={() => handleNavClick({ type: 'dashboard', tab: 'overview' })}
               className="relative cursor-pointer select-none active:scale-95"
-              title={currentUser.name}
+              title={`${currentUser.name} — Dashboard`}
+              aria-label="My Dashboard"
             >
               <img
                 src={currentUser.avatar}
@@ -391,17 +429,16 @@ export const Header: React.FC<HeaderProps> = ({
                   ✓
                 </span>
               )}
-            </div>
+            </button>
           ) : (
             <button
-              onClick={() => {
-                if (onOpenAuthModal) onOpenAuthModal();
-              }}
-              className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition cursor-pointer shadow-2xs active:scale-95 flex items-center justify-center"
-              title="कर्मचारी लॉगिन"
+              onClick={() => handleNavClick({ type: 'login' })}
+              className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-800 hover:bg-slate-50 transition cursor-pointer shadow-2xs active:scale-95 flex items-center gap-1 text-xs font-bold"
+              title="Login"
               aria-label="Login"
             >
-              <User className="w-4 h-4 text-slate-700" />
+              <User className="w-3.5 h-3.5 text-blue-800" />
+              <span>{currentLang === 'hi' ? 'लॉगिन' : 'Login'}</span>
             </button>
           )}
         </div>
@@ -413,45 +450,90 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="p-4 space-y-1.5">
             {/* Mobile User Profile Header */}
             {currentUser ? (
-              <div 
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  if (onOpenProfileModal) onOpenProfileModal();
-                }}
-                className="mb-3 p-3 rounded-2xl bg-gradient-to-r from-blue-950 to-indigo-900 text-white flex items-center justify-between cursor-pointer"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="relative">
-                    <img
-                      src={currentUser.avatar}
-                      alt={currentUser.name}
-                      className="w-10 h-10 rounded-full object-cover border-2 border-amber-400"
-                    />
-                    {currentUser.isVerified && (
-                      <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[8px] font-bold">
-                        ✓
-                      </span>
-                    )}
+              <div className="mb-3 space-y-2">
+                <div
+                  onClick={() => handleNavClick({ type: 'dashboard', tab: 'overview' })}
+                  className="p-3 rounded-2xl bg-gradient-to-r from-blue-950 to-indigo-900 text-white flex items-center justify-between cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="relative shrink-0">
+                      <img
+                        src={currentUser.avatar}
+                        alt={currentUser.name}
+                        className="w-10 h-10 rounded-full object-cover border-2 border-amber-400"
+                      />
+                      {currentUser.isVerified && (
+                        <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[8px] font-bold">
+                          ✓
+                        </span>
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <h4 className="font-bold text-xs truncate">{currentUser.name}</h4>
+                      <p className="text-[10px] text-blue-200 truncate">
+                        {currentUser.employeeType || currentUser.designation}
+                      </p>
+                      <p className="text-[10px] text-amber-300 font-semibold truncate">{currentUser.district}</p>
+                    </div>
                   </div>
-                  <div>
-                    <h4 className="font-bold text-xs">{currentUser.name}</h4>
-                    <p className="text-[10px] text-blue-200 truncate">{currentUser.designation}</p>
-                    <p className="text-[10px] text-amber-300 font-semibold">{currentUser.district}</p>
-                  </div>
+                  <span className="text-xs text-amber-400 font-bold shrink-0">Dashboard →</span>
                 </div>
-                <span className="text-xs text-amber-400 font-bold">प्रोफाइल →</span>
+
+                <div className="grid grid-cols-3 gap-1.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick({ type: 'dashboard', tab: 'overview' })}
+                    className="py-2 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <LayoutDashboard className="w-3.5 h-3.5 text-blue-700" />
+                    <span>Dashboard</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNavClick({ type: 'dashboard', tab: 'edit' })}
+                    className="py-2 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <Edit3 className="w-3.5 h-3.5 text-emerald-700" />
+                    <span>Edit Profile</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      if (onLogout) onLogout();
+                    }}
+                    className="py-2 px-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Logout</span>
+                  </button>
+                </div>
               </div>
             ) : (
-              <button
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  if (onOpenAuthModal) onOpenAuthModal();
-                }}
-                className="w-full mb-3 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs flex items-center justify-center gap-2 cursor-pointer shadow-xs"
-              >
-                <User className="w-4 h-4" />
-                <span>कर्मचारी लॉगिन / नया पंजीकरण</span>
-              </button>
+              <div className="grid grid-cols-2 gap-2 mb-3">
+                <a
+                  href="/login"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNavClick({ type: 'login' });
+                  }}
+                  className="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer border border-slate-200"
+                >
+                  <User className="w-4 h-4 text-blue-800" />
+                  <span>{currentLang === 'hi' ? 'लॉगिन (Login)' : 'Login'}</span>
+                </a>
+                <a
+                  href="/register"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    handleNavClick({ type: 'register' });
+                  }}
+                  className="py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  <span>{currentLang === 'hi' ? 'रजिस्टर (Register)' : 'Register'}</span>
+                </a>
+              </div>
             )}
 
             {navLinks.map((item, idx) => {

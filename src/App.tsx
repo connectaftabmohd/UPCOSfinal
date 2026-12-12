@@ -8,6 +8,7 @@ import {
   BrowserRouter, 
   Routes, 
   Route, 
+  Navigate,
   useNavigate, 
   useLocation, 
   useParams,
@@ -45,6 +46,8 @@ const CommunityFeedPage = lazy(() => import('./components/CommunityFeedPage').th
 const BloggerThemeExportModal = lazy(() => import('./components/BloggerThemeExportModal').then((m) => ({ default: m.BloggerThemeExportModal })));
 const SewayojanSyncModal = lazy(() => import('./components/SewayojanSyncModal').then((m) => ({ default: m.SewayojanSyncModal })));
 const AuthModal = lazy(() => import('./components/AuthModal').then((m) => ({ default: m.AuthModal })));
+const AuthPageShell = lazy(() => import('./components/AuthPageShell').then((m) => ({ default: m.AuthPageShell })));
+const UserDashboardPage = lazy(() => import('./components/UserDashboardPage').then((m) => ({ default: m.UserDashboardPage })));
 const UserProfileModal = lazy(() => import('./components/UserProfileModal').then((m) => ({ default: m.UserProfileModal })));
 const AdminAccessModal = lazy(() => import('./components/AdminAccessModal').then((m) => ({ default: m.AdminAccessModal })));
 const NotFoundPage = lazy(() => import('./components/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
@@ -439,6 +442,108 @@ function SearchRouteWrapper({
   );
 }
 
+function LoginRouteWrapper({
+  currentUser,
+  authResolved,
+  onSuccess,
+  onNavigateAuth
+}: {
+  currentUser: UserProfile | null;
+  authResolved: boolean;
+  onSuccess: (user: UserProfile) => void;
+  onNavigateAuth: (target: 'login' | 'register' | 'forgot', meta?: { resetSuccess?: boolean }) => void;
+}) {
+  const [searchParams] = useSearchParams();
+  if (authResolved && currentUser) {
+    return <Navigate to={currentUser.isAdmin ? '/admin' : '/dashboard'} replace />;
+  }
+  const resetBanner =
+    searchParams.get('reset') === 'success'
+      ? 'Password updated successfully! Please sign in with your new password.'
+      : null;
+
+  return (
+    <AuthPageShell
+      mode="login"
+      infoBanner={resetBanner}
+      onSuccess={onSuccess}
+      onNavigateAuth={onNavigateAuth}
+    />
+  );
+}
+
+function RegisterRouteWrapper({
+  currentUser,
+  authResolved,
+  onSuccess,
+  onNavigateAuth
+}: {
+  currentUser: UserProfile | null;
+  authResolved: boolean;
+  onSuccess: (user: UserProfile) => void;
+  onNavigateAuth: (target: 'login' | 'register' | 'forgot', meta?: { resetSuccess?: boolean }) => void;
+}) {
+  if (authResolved && currentUser) {
+    return <Navigate to={currentUser.isAdmin ? '/admin' : '/dashboard'} replace />;
+  }
+  return (
+    <AuthPageShell
+      mode="register"
+      onSuccess={onSuccess}
+      onNavigateAuth={onNavigateAuth}
+    />
+  );
+}
+
+function DashboardRouteWrapper({
+  currentUser,
+  authResolved,
+  onUserUpdated,
+  onLogout,
+  onNavigate
+}: {
+  currentUser: UserProfile | null;
+  authResolved: boolean;
+  onUserUpdated: (user: UserProfile) => void;
+  onLogout: () => Promise<void>;
+  onNavigate: (view: PageView) => void;
+}) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get('tab');
+  const initialTab: 'overview' | 'edit' | 'password' =
+    rawTab === 'edit' ? 'edit' : rawTab === 'password' ? 'password' : 'overview';
+
+  if (!authResolved && !currentUser) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-slate-600">
+        <div className="w-8 h-8 border-2 border-blue-800 border-t-transparent rounded-full animate-spin" />
+        <p className="text-xs font-semibold">Checking authentication...</p>
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return (
+    <UserDashboardPage
+      user={currentUser}
+      initialTab={initialTab}
+      onTabChange={(nextTab) => {
+        if (nextTab === 'overview') {
+          setSearchParams({});
+        } else {
+          setSearchParams({ tab: nextTab });
+        }
+      }}
+      onUserUpdated={onUserUpdated}
+      onLogout={onLogout}
+      onNavigate={onNavigate}
+    />
+  );
+}
+
 function MainApp() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -448,10 +553,12 @@ function MainApp() {
   const [isSewayojanModalOpen, setIsSewayojanModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isPasswordRecoveryMode, setIsPasswordRecoveryMode] = useState(false);
+  const [passwordRecoveryError, setPasswordRecoveryError] = useState<string | null>(null);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isAdminAccessModalOpen, setIsAdminAccessModalOpen] = useState(false);
   const { language, toggleLanguage } = useLanguage();
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => getStoredCurrentUser());
+  const [authResolved, setAuthResolved] = useState(false);
 
   // Load data from contentStore & server
   const [news, setNews] = useState<NewsItem[]>(() => contentStore.getNews());
@@ -536,6 +643,24 @@ function MainApp() {
         break;
       case 'sitemap':
         navigate('/sitemap');
+        break;
+      case 'login':
+        navigate('/login');
+        break;
+      case 'register':
+        navigate('/register');
+        break;
+      case 'forgot-password':
+        navigate('/forgot-password');
+        break;
+      case 'reset-password':
+        navigate('/reset-password');
+        break;
+      case 'dashboard':
+        navigate(view.tab && view.tab !== 'overview' ? `/dashboard?tab=${view.tab}` : '/dashboard');
+        break;
+      case 'profile':
+        navigate('/dashboard');
         break;
       case 'admin':
         navigate('/admin');
@@ -638,6 +763,11 @@ function MainApp() {
     if (p === '/copyright-policy') return { type: 'copyright-policy' };
     if (p === '/advertise') return { type: 'advertise' };
     if (p === '/sitemap') return { type: 'sitemap' };
+    if (p === '/login') return { type: 'login' };
+    if (p === '/register') return { type: 'register' };
+    if (p === '/forgot-password') return { type: 'forgot-password' };
+    if (p === '/reset-password') return { type: 'reset-password' };
+    if (p === '/dashboard' || p === '/profile') return { type: 'dashboard', tab: 'overview' };
     if (p === '/admin') return { type: 'admin' };
     return { type: 'home' };
   }, [location.pathname]);
@@ -651,11 +781,22 @@ function MainApp() {
     let timerId: number | undefined;
     let cancelled = false;
 
+    const isAuthRoute =
+      typeof window !== 'undefined' &&
+      ['/login', '/register', '/forgot-password', '/reset-password', '/dashboard', '/profile'].includes(
+        window.location.pathname
+      );
+
     const hasAuthRedirectParams =
       typeof window !== 'undefined' &&
-      (window.location.hash.includes('access_token=') ||
+      (window.location.pathname === '/reset-password' ||
+        window.location.hash.includes('access_token=') ||
         window.location.hash.includes('type=recovery') ||
-        window.location.search.includes('code='));
+        window.location.hash.includes('error_description=') ||
+        window.location.search.includes('code=') ||
+        window.location.search.includes('token_hash=') ||
+        window.location.search.includes('type=recovery') ||
+        window.location.search.includes('error_description='));
 
     const runDeferredInit = () => {
       import('./services/authService')
@@ -664,15 +805,30 @@ function MainApp() {
           unsubAuth = authService.subscribe((u) => {
             setCurrentUser(u);
           });
-          unsubRecovery = authService.subscribePasswordRecovery(() => {
-            setIsPasswordRecoveryMode(true);
-            setIsAuthModalOpen(true);
+          unsubRecovery = authService.subscribePasswordRecovery((errMsg) => {
+            if (errMsg) {
+              setPasswordRecoveryError(errMsg);
+              setIsPasswordRecoveryMode(false);
+            } else {
+              setPasswordRecoveryError(null);
+              setIsPasswordRecoveryMode(true);
+            }
+            if (window.location.pathname !== '/reset-password') {
+              setIsAuthModalOpen(true);
+            }
           });
-          authService.verifyServerSession().then((u) => {
-            if (!cancelled && u) setCurrentUser(u);
-          });
+          authService
+            .verifyServerSession()
+            .then((u) => {
+              if (!cancelled && u) setCurrentUser(u);
+            })
+            .finally(() => {
+              if (!cancelled) setAuthResolved(true);
+            });
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!cancelled) setAuthResolved(true);
+        });
 
       contentStore.fetchFromServer().then((updated) => {
         if (!cancelled && updated) refreshData();
@@ -689,7 +845,7 @@ function MainApp() {
     };
 
     const win = typeof window !== 'undefined' ? window : undefined;
-    if (hasAuthRedirectParams) {
+    if (hasAuthRedirectParams || isAuthRoute) {
       runDeferredInit();
     } else if (win && 'requestIdleCallback' in win) {
       idleId = (win as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback(runDeferredInit, { timeout: 1500 });
@@ -1010,6 +1166,46 @@ function MainApp() {
         canonicalUrl: getCanonicalUrl('/admin'),
         noindex: true
       });
+    } else if (p === '/reset-password') {
+      updatePageSEO({
+        title: isEn ? 'Reset Password – UPCOS' : 'पासवर्ड रीसेट (Reset Password) – UPCOS',
+        description: 'UPCOS पोर्टल खाता पासवर्ड रीसेट करें।',
+        canonicalUrl: getCanonicalUrl('/reset-password'),
+        noindex: true,
+        robots: 'noindex, nofollow'
+      });
+    } else if (p === '/login') {
+      updatePageSEO({
+        title: isEn ? 'Employee Login – UPCOS Portal' : 'कर्मचारी लॉगिन (Login) – UPCOS',
+        description: 'UPCOS पोर्टल में साइन इन करें।',
+        canonicalUrl: getCanonicalUrl('/login'),
+        noindex: true,
+        robots: 'noindex, nofollow'
+      });
+    } else if (p === '/register') {
+      updatePageSEO({
+        title: isEn ? 'Create Account – UPCOS Portal' : 'नया पंजीकरण (Register) – UPCOS',
+        description: 'UPCOS पोर्टल पर अपना नया खाता बनाएं।',
+        canonicalUrl: getCanonicalUrl('/register'),
+        noindex: true,
+        robots: 'noindex, nofollow'
+      });
+    } else if (p === '/forgot-password') {
+      updatePageSEO({
+        title: isEn ? 'Forgot Password – UPCOS Portal' : 'पासवर्ड भूल गए? – UPCOS',
+        description: 'UPCOS पोर्टल पासवर्ड रिकवरी लिंक प्राप्त करें।',
+        canonicalUrl: getCanonicalUrl('/forgot-password'),
+        noindex: true,
+        robots: 'noindex, nofollow'
+      });
+    } else if (p === '/dashboard' || p === '/profile') {
+      updatePageSEO({
+        title: isEn ? 'My Dashboard – UPCOS Portal' : 'मेरा डैशबोर्ड (My Dashboard) – UPCOS',
+        description: 'UPCOS कर्मचारी डैशबोर्ड एवं प्रोफाइल प्रबंधन।',
+        canonicalUrl: getCanonicalUrl('/dashboard'),
+        noindex: true,
+        robots: 'noindex, nofollow'
+      });
     }
     };
 
@@ -1069,8 +1265,13 @@ function MainApp() {
         currentUser={currentUser}
         onOpenAuthModal={() => setIsAuthModalOpen(true)}
         onOpenProfileModal={() => setIsProfileModalOpen(true)}
-        onLogout={() => {
-          import('./services/authService').then(({ authService }) => authService.logout());
+        onLogout={async () => {
+          const { authService } = await import('./services/authService');
+          await authService.logout();
+          setCurrentUser(null);
+          if (location.pathname === '/dashboard' || location.pathname === '/profile') {
+            navigate('/login');
+          }
         }}
       />
 
@@ -1262,7 +1463,119 @@ function MainApp() {
             }
           />
 
-          {/* 8. Editorial CMS Admin */}
+          {/* 8. Dedicated Authentication & Protected Dashboard Routes */}
+          <Route
+            path="/login"
+            element={
+              <LoginRouteWrapper
+                currentUser={currentUser}
+                authResolved={authResolved}
+                onSuccess={(user) => {
+                  setCurrentUser(user);
+                  setIsPasswordRecoveryMode(false);
+                  setPasswordRecoveryError(null);
+                  navigate(user.isAdmin ? '/admin' : '/dashboard');
+                }}
+                onNavigateAuth={(target) => {
+                  navigate(target === 'register' ? '/register' : target === 'forgot' ? '/forgot-password' : '/login');
+                }}
+              />
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              <RegisterRouteWrapper
+                currentUser={currentUser}
+                authResolved={authResolved}
+                onSuccess={(user) => {
+                  setCurrentUser(user);
+                  navigate(user.isAdmin ? '/admin' : '/dashboard');
+                }}
+                onNavigateAuth={(target) => {
+                  navigate(target === 'register' ? '/register' : target === 'forgot' ? '/forgot-password' : '/login');
+                }}
+              />
+            }
+          />
+          <Route
+            path="/forgot-password"
+            element={
+              <AuthPageShell
+                mode="forgot"
+                onSuccess={(user) => {
+                  setCurrentUser(user);
+                  navigate(user.isAdmin ? '/admin' : '/dashboard');
+                }}
+                onNavigateAuth={(target) => {
+                  navigate(target === 'register' ? '/register' : target === 'forgot' ? '/forgot-password' : '/login');
+                }}
+              />
+            }
+          />
+          <Route
+            path="/reset-password"
+            element={
+              <AuthPageShell
+                mode="reset"
+                recoveryMode={isPasswordRecoveryMode}
+                recoveryError={passwordRecoveryError}
+                onSuccess={(user) => {
+                  setCurrentUser(user);
+                  setIsPasswordRecoveryMode(false);
+                  setPasswordRecoveryError(null);
+                  navigate('/dashboard');
+                }}
+                onNavigateAuth={(target, meta) => {
+                  setIsPasswordRecoveryMode(false);
+                  setPasswordRecoveryError(null);
+                  if (target === 'login') {
+                    navigate(meta?.resetSuccess ? '/login?reset=success' : '/login');
+                  } else if (target === 'register') {
+                    navigate('/register');
+                  } else {
+                    navigate('/forgot-password');
+                  }
+                }}
+              />
+            }
+          />
+          <Route
+            path="/dashboard"
+            element={
+              <DashboardRouteWrapper
+                currentUser={currentUser}
+                authResolved={authResolved}
+                onUserUpdated={(updated) => setCurrentUser(updated)}
+                onLogout={async () => {
+                  const { authService } = await import('./services/authService');
+                  await authService.logout();
+                  setCurrentUser(null);
+                  navigate('/login');
+                }}
+                onNavigate={handleNavigate}
+              />
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <DashboardRouteWrapper
+                currentUser={currentUser}
+                authResolved={authResolved}
+                onUserUpdated={(updated) => setCurrentUser(updated)}
+                onLogout={async () => {
+                  const { authService } = await import('./services/authService');
+                  await authService.logout();
+                  setCurrentUser(null);
+                  navigate('/login');
+                }}
+                onNavigate={handleNavigate}
+              />
+            }
+          />
+
+          {/* 9. Editorial CMS Admin */}
           <Route
             path="/admin"
             element={
@@ -1280,7 +1593,7 @@ function MainApp() {
             }
           />
 
-          {/* 9. Catch-all 404 Route */}
+          {/* 10. Catch-all 404 Route */}
           <Route
             path="*"
             element={
@@ -1359,8 +1672,13 @@ function MainApp() {
           isOpen={isProfileModalOpen}
           onClose={() => setIsProfileModalOpen(false)}
           user={currentUser}
-          onLogout={() => {
-            import('./services/authService').then(({ authService }) => authService.logout());
+          onLogout={async () => {
+            const { authService } = await import('./services/authService');
+            await authService.logout();
+            setCurrentUser(null);
+            if (location.pathname === '/dashboard' || location.pathname === '/profile') {
+              navigate('/login');
+            }
           }}
           onNavigate={handleNavigate}
         />
@@ -1370,12 +1688,19 @@ function MainApp() {
         <AuthModal
           isOpen={isAuthModalOpen}
           recoveryMode={isPasswordRecoveryMode}
+          recoveryError={passwordRecoveryError}
           onClose={() => {
             setIsAuthModalOpen(false);
             setIsPasswordRecoveryMode(false);
+            setPasswordRecoveryError(null);
           }}
           onSuccess={(user) => {
             setCurrentUser(user);
+            setIsPasswordRecoveryMode(false);
+            setPasswordRecoveryError(null);
+            if (!user.isAdmin) {
+              navigate('/dashboard');
+            }
           }}
         />
       )}

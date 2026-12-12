@@ -397,18 +397,20 @@ export const dbService = {
 
   toSafeUserProfile(u: StoredUserRecord): UserProfile {
     return {
-      id: u.id,
+      id: u.id.startsWith('sb-') ? u.id.slice(3) : u.id,
       name: u.name,
       mobile: u.mobile,
       email: u.email,
       district: u.district,
-      department: u.department,
+      department: u.department ?? '',
       designation: u.designation,
+      employeeType: u.designation || undefined,
       avatar: u.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
       isVerified: Boolean(u.isVerified),
       isAdmin: u.role === 'admin',
       role: u.role,
       joinedDate: u.joinedDate,
+      createdAt: u.createdAt,
       savedPostIds: [],
       savedOrderIds: [],
       savedNewsIds: []

@@ -13,6 +13,7 @@ interface AuthModalProps {
   onSuccess?: (user: UserProfile) => void;
   initialTab?: 'login' | 'register' | 'forgot';
   recoveryMode?: boolean;
+  recoveryError?: string | null;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
@@ -20,7 +21,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
   onSuccess,
   initialTab = 'login',
-  recoveryMode = false
+  recoveryMode = false,
+  recoveryError = null
 }) => {
   const [activeView, setActiveView] = useState<'login' | 'register' | 'forgot'>(initialTab);
   const [sharedIdentifier, setSharedIdentifier] = useState('');
@@ -37,7 +39,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (!isOpen) return;
 
     previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
-    setActiveView(recoveryMode ? 'forgot' : initialTab);
+    setActiveView(recoveryMode || recoveryError ? 'forgot' : initialTab);
 
     authService
       .getAdminStatus()
@@ -78,7 +80,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       document.body.style.overflow = previousOverflow;
       previouslyFocusedRef.current?.focus?.();
     };
-  }, [isOpen, initialTab, recoveryMode]);
+  }, [isOpen, initialTab, recoveryMode, recoveryError]);
 
   if (!isOpen) return null;
 
@@ -218,6 +220,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <ForgotPassword
               initialIdentifier={sharedIdentifier}
               recoveryMode={recoveryMode}
+              recoveryError={recoveryError}
+              onCompleteSignIn={() => setActiveView('login')}
               onBackToLogin={(prefill) => {
                 if (prefill !== undefined) setSharedIdentifier(prefill);
                 setActiveView('login');

@@ -20,6 +20,7 @@ import { UserProfile } from '../types';
 
 interface LoginModalProps {
   initialIdentifier?: string;
+  infoBanner?: string | null;
   needsAdminSetup: boolean;
   onNeedsAdminSetup: (needsSetup: boolean) => void;
   otpConfigured: boolean;
@@ -51,6 +52,7 @@ function isValidLoginIdentifier(value: string): boolean {
 
 export const LoginModal: React.FC<LoginModalProps> = ({
   initialIdentifier = '',
+  infoBanner = null,
   needsAdminSetup,
   onNeedsAdminSetup,
   otpConfigured,
@@ -73,6 +75,9 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [isNotRegistered, setIsNotRegistered] = useState(false);
+  const [needsEmailConfirm, setNeedsEmailConfirm] = useState(false);
+  const [resendInfo, setResendInfo] = useState('');
+  const [resendingConfirm, setResendingConfirm] = useState(false);
   const [loading, setLoading] = useState(false);
 
   // OTP Login state
@@ -123,14 +128,16 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     setErrorMsg('');
     setSuccessMsg('');
     setIsNotRegistered(false);
+    setNeedsEmailConfirm(false);
+    setResendInfo('');
 
     const nextErrors: { loginId?: string; password?: string; adminConfirm?: string } = {};
     const trimmedId = normalizeIdentifier(loginId);
 
     if (!trimmedId) {
-      nextErrors.loginId = 'Mobile number or email address is required.';
+      nextErrors.loginId = 'Email address or mobile number is required.';
     } else if (!isValidLoginIdentifier(trimmedId)) {
-      nextErrors.loginId = 'Enter a valid 10-digit Indian mobile number or email address.';
+      nextErrors.loginId = 'Enter a valid email address or 10-digit Indian mobile number.';
     }
 
     if (!password.trim()) {
@@ -164,10 +171,10 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         } else {
           authService.clearSavedCredentials();
         }
-        setSuccessMsg('Login successful! Redirecting to your portal...');
+        setSuccessMsg('Login successful! Redirecting to your dashboard...');
         setTimeout(() => {
           onSuccess(res.user!);
-        }, 450);
+        }, 400);
       } else {
         setLoading(false);
         if ('needsSetup' in res && res.needsSetup) {
@@ -176,12 +183,29 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         if ('notRegistered' in res && res.notRegistered) {
           setIsNotRegistered(true);
         }
-        setErrorMsg(res.error || 'Invalid credentials. Please try again.');
+        const msg = res.error || 'Invalid credentials. Please try again.';
+        if (
+          trimmedId.includes('@') &&
+          (msg.includes('सत्यापित नहीं') || msg.toLowerCase().includes('confirmed'))
+        ) {
+          setNeedsEmailConfirm(true);
+        }
+        setErrorMsg(msg);
       }
     } catch {
       setLoading(false);
       setErrorMsg('Unable to reach authentication server. Please try again.');
     }
+  };
+
+  const handleResendVerification = async () => {
+    const cleanEmail = normalizeIdentifier(loginId).toLowerCase();
+    if (!EMAIL_REGEX.test(cleanEmail) || resendingConfirm) return;
+    setResendingConfirm(true);
+    setResendInfo('');
+    const res = await authService.resendVerificationEmail(cleanEmail);
+    setResendingConfirm(false);
+    setResendInfo(res.message);
   };
 
   const handleRequestOtp = async (e: React.FormEvent) => {
@@ -274,13 +298,24 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     <div className="space-y-5">
       {/* Header */}
       <div>
-        <h2 id="auth-modal-title" className="text-2xl font-bold text-slate-900 tracking-tight">
+        <h1 id="auth-modal-title" className="text-2xl font-bold text-slate-900 tracking-tight">
           Login to Your Account
-        </h2>
+        </h1>
         <p className="text-sm text-slate-500 mt-1">
-          Enter your credentials to continue.
+          Enter your credentials to access your dashboard and portal updates.
         </p>
       </div>
+
+      {/* Info Banner (e.g. after password reset) */}
+      {infoBanner && !successMsg && (
+        <div
+          role="status"
+          className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-medium flex items-center gap-2.5"
+        >
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{infoBanner}</span>
+        </div>
+      )}
 
       {/* Status Alerts */}
       {successMsg && (
@@ -302,6 +337,20 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
             <span className="font-medium leading-relaxed">{errorMsg}</span>
           </div>
+          {needsEmailConfirm && (
+            <div className="pt-2 border-t border-rose-200/70 space-y-2">
+              <button
+                type="button"
+                disabled={resendingConfirm}
+                onClick={handleResendVerification}
+                className="px-3 py-1.5 rounded-lg bg-blue-900 hover:bg-blue-950 text-white font-semibold text-xs inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-60"
+              >
+                <Mail className="w-3.5 h-3.5" />
+                <span>{resendingConfirm ? 'Sending Verification Link...' : 'Resend Verification Email'}</span>
+              </button>
+              {resendInfo && <p className="text-[11px] text-rose-900 font-medium">{resendInfo}</p>}
+            </div>
+          )}
           {isNotRegistered && (
             <div className="pt-2 border-t border-rose-200/70 flex items-center justify-between gap-2">
               <span className="text-rose-700 font-medium">New to UP COS Portal?</span>

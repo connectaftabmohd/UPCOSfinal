@@ -104,6 +104,63 @@ export const UP_DEPARTMENTS = [
   'खाद्य एवं रसद विभाग (Food & Civil Supplies)'
 ];
 
+export const UP_EMPLOYEE_TYPES = [
+  'आउटसोर्सिंग कर्मचारी (Outsourcing Employee)',
+  'संविदा कर्मचारी (Contractual Employee)',
+  'दैनिक वेतन भोगी (Daily Wage Worker)',
+  'आईटीआई / तकनीकी अनुदेशक (ITI / Technical Instructor)',
+  'कार्यालय / डाटा एंट्री कर्मी (Office / DEO Staff)',
+  'सहायक / सुरक्षा / सफाई कर्मी (Support Staff)',
+  'अभ्यर्थी / नवीन आवेदक (Job Applicant)',
+  'अन्य (Other)'
+];
+
+export interface PasswordStrengthResult {
+  score: 0 | 1 | 2 | 3 | 4;
+  label: string;
+  valid: boolean;
+  checks: {
+    minLength: boolean;
+    hasLetter: boolean;
+    hasNumber: boolean;
+    hasSpecialOrUpper: boolean;
+  };
+}
+
+export function evaluatePasswordStrength(password: string): PasswordStrengthResult {
+  const pwd = password || '';
+  const minLength = pwd.length >= 8;
+  const hasMinSix = pwd.length >= 6;
+  const hasLetter = /[a-zA-Z]/.test(pwd);
+  const hasNumber = /\d/.test(pwd);
+  const hasUpper = /[A-Z]/.test(pwd);
+  const hasSpecial = /[^A-Za-z0-9]/.test(pwd);
+  const hasSpecialOrUpper = hasUpper || hasSpecial;
+
+  let scoreNum = 0;
+  if (hasMinSix) scoreNum += 1;
+  if (minLength) scoreNum += 1;
+  if (hasLetter && hasNumber) scoreNum += 1;
+  if (hasSpecialOrUpper) scoreNum += 1;
+
+  const score = Math.min(4, Math.max(0, scoreNum)) as 0 | 1 | 2 | 3 | 4;
+  const labels = ['Too Short', 'Weak', 'Fair', 'Good', 'Strong'];
+  // Require at least 6 chars + both letter and number (or >= 8 chars) for solid registration/reset
+  const valid = hasMinSix && ((hasLetter && hasNumber) || minLength);
+
+  return {
+    score,
+    label: pwd.length === 0 ? 'Enter password' : labels[score],
+    valid,
+    checks: {
+      minLength,
+      hasLetter,
+      hasNumber,
+      hasSpecialOrUpper
+    }
+  };
+}
+
 const DEFAULT_AVATAR =
   'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80';
 
@@ -154,6 +211,57 @@ let supabaseClient: SupabaseClient | null = null;
 let supabaseConfigCache: { url: string; anonKey: string } | null = null;
 let authStateListenerBound = false;
 let pendingPasswordRecovery = false;
+let pendingRecoveryError: string | null = null;
+let recoveryUrlChecked = false;
+let initialUrlWasRecovery = false;
+
+function detectInitialRecoveryContext(): {
+  isRecovery: boolean;
+  tokenHash: string | null;
+  errorMsg: string | null;
+} {
+  if (typeof window === 'undefined') {
+    return { isRecovery: false, tokenHash: null, errorMsg: null };
+  }
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashRaw = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
+  const hashParams = new URLSearchParams(hashRaw);
+
+  const type = searchParams.get('type') || hashParams.get('type');
+  const tokenHash = searchParams.get('token_hash');
+  const errDesc = searchParams.get('error_description') || hashParams.get('error_description');
+  const errCode = searchParams.get('error_code') || hashParams.get('error_code');
+  const err = searchParams.get('error') || hashParams.get('error');
+  const isResetPath = window.location.pathname === '/reset-password';
+
+  let errorMsg: string | null = null;
+  if (errDesc || err || errCode) {
+    const raw = (errDesc || err || '').toLowerCase();
+    if (errCode === 'otp_expired' || raw.includes('expired')) {
+      errorMsg = 'पासवर्ड रीसेट लिंक की समय-सीमा समाप्त हो चुकी है। कृपया नीचे ईमेल दर्ज करके नया रीसेट लिंक मंगाएं।';
+    } else if (raw.includes('invalid') || raw.includes('access_denied')) {
+      errorMsg = 'यह पासवर्ड रीसेट लिंक अमान्य है या पहले ही उपयोग किया जा चुका है। कृपया नया रीसेट लिंक मंगाएं।';
+    } else {
+      errorMsg = errDesc || 'पासवर्ड रीसेट लिंक सत्यापित नहीं हो सका। कृपया नया लिंक मंगाएं।';
+    }
+  }
+
+  return {
+    isRecovery: Boolean(type === 'recovery' || tokenHash || isResetPath || errorMsg),
+    tokenHash: type === 'recovery' && tokenHash ? tokenHash : null,
+    errorMsg
+  };
+}
+
+function cleanRecoveryUrlParams() {
+  if (typeof window === 'undefined' || !window.history?.replaceState) return;
+  try {
+    const targetPath = window.location.pathname || '/';
+    window.history.replaceState({}, document.title, targetPath);
+  } catch {
+    // Ignored
+  }
+}
 
 // Clean up any legacy insecure storage keys on module init
 try {
@@ -165,7 +273,7 @@ try {
 }
 
 type AuthListener = (user: UserProfile | null) => void;
-type RecoveryListener = () => void;
+type RecoveryListener = (errorMsg?: string | null) => void;
 const listeners: Set<AuthListener> = new Set();
 const recoveryListeners: Set<RecoveryListener> = new Set();
 
@@ -179,11 +287,17 @@ function notifyListeners(user: UserProfile | null) {
   });
 }
 
-function notifyRecoveryListeners() {
-  pendingPasswordRecovery = true;
+function notifyRecoveryListeners(errorMsg?: string | null) {
+  if (errorMsg) {
+    pendingRecoveryError = errorMsg;
+    pendingPasswordRecovery = false;
+  } else {
+    pendingPasswordRecovery = true;
+    pendingRecoveryError = null;
+  }
   recoveryListeners.forEach((fn) => {
     try {
-      fn();
+      fn(errorMsg || null);
     } catch (e) {
       console.error('Recovery listener error:', e);
     }
@@ -214,21 +328,49 @@ function getBuildTimeSupabaseConfig(): { url: string; anonKey: string } | null {
 function mapSupabaseUserToProfile(sbUser: SupabaseUser, fallback?: Partial<UserProfile> | null): UserProfile {
   const meta = (sbUser.user_metadata || {}) as Record<string, any>;
   const email = sbUser.email || fallback?.email || undefined;
-  const rawMobile = (meta.mobile || sbUser.phone || fallback?.mobile || '').toString().replace(/\D/g, '').slice(-10);
+  const rawMobile = (meta.mobile ?? fallback?.mobile ?? sbUser.phone ?? '').toString().replace(/\D/g, '').slice(-10);
+  const fullName = (
+    fallback?.name ||
+    meta.full_name ||
+    meta.name ||
+    (email ? email.split('@')[0] : 'कर्मचारी साथी')
+  ).toString();
+  const employeeType = (
+    fallback?.employeeType ??
+    meta.employee_type ??
+    meta.employeeType ??
+    fallback?.designation ??
+    meta.designation ??
+    ''
+  ).toString();
+  const departmentVal = (
+    fallback?.department !== undefined
+      ? fallback.department
+      : meta.department !== undefined
+      ? meta.department
+      : ''
+  ).toString();
 
   return {
-    id: `sb-${sbUser.id}`,
-    name: (meta.name || fallback?.name || (email ? email.split('@')[0] : 'कर्मचारी साथी')).toString(),
+    id: sbUser.id,
+    name: fullName,
     mobile: rawMobile || undefined,
     email,
-    district: (meta.district || fallback?.district || UP_DISTRICTS[0]).toString(),
-    department: (meta.department || fallback?.department || UP_DEPARTMENTS[0]).toString(),
-    designation: (meta.designation || fallback?.designation || 'आउटसोर्सिंग कर्मचारी').toString(),
-    avatar: (meta.avatar || fallback?.avatar || DEFAULT_AVATAR).toString(),
+    district: (fallback?.district || meta.district || UP_DISTRICTS[0]).toString(),
+    department: departmentVal,
+    designation: (employeeType || fallback?.designation || meta.designation || 'आउटसोर्सिंग कर्मचारी').toString(),
+    employeeType: employeeType || undefined,
+    avatar: (fallback?.avatar || meta.avatar || DEFAULT_AVATAR).toString(),
     isVerified: Boolean(sbUser.email_confirmed_at || sbUser.phone_confirmed_at || meta.isVerified || fallback?.isVerified),
     isAdmin: false,
     role: 'user',
-    joinedDate: (meta.joinedDate || fallback?.joinedDate || 'हाल ही में').toString(),
+    joinedDate: (
+      fallback?.joinedDate ||
+      meta.joinedDate ||
+      (sbUser.created_at ? new Date(sbUser.created_at).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' }) : 'हाल ही में')
+    ).toString(),
+    createdAt: fallback?.createdAt || sbUser.created_at || undefined,
+    updatedAt: fallback?.updatedAt || undefined,
     savedPostIds: Array.isArray(meta.savedPostIds) ? meta.savedPostIds : fallback?.savedPostIds || [],
     savedOrderIds: Array.isArray(meta.savedOrderIds) ? meta.savedOrderIds : fallback?.savedOrderIds || [],
     savedNewsIds: Array.isArray(meta.savedNewsIds) ? meta.savedNewsIds : fallback?.savedNewsIds || []
@@ -238,6 +380,11 @@ function mapSupabaseUserToProfile(sbUser: SupabaseUser, fallback?: Partial<UserP
 function initSupabaseClientFromConfig(config: { url: string; anonKey: string } | null): SupabaseClient | null {
   if (!config?.url || !config?.anonKey) return null;
   if (supabaseClient) return supabaseClient;
+
+  const initialRecovery = detectInitialRecoveryContext();
+  if (initialRecovery.isRecovery) {
+    initialUrlWasRecovery = true;
+  }
 
   supabaseClient = createClient(config.url, config.anonKey, {
     auth: {
@@ -251,11 +398,13 @@ function initSupabaseClientFromConfig(config: { url: string; anonKey: string } |
   if (!authStateListenerBound) {
     authStateListenerBound = true;
     supabaseClient.auth.onAuthStateChange((event, session) => {
-      if (event === 'PASSWORD_RECOVERY') {
+      if (event === 'PASSWORD_RECOVERY' || (event === 'SIGNED_IN' && initialUrlWasRecovery)) {
+        initialUrlWasRecovery = false;
         if (session?.access_token) {
           authService.setAuthToken(session.access_token);
         }
-        notifyRecoveryListeners();
+        cleanRecoveryUrlParams();
+        notifyRecoveryListeners(null);
         return;
       }
 
@@ -282,24 +431,69 @@ function initSupabaseClientFromConfig(config: { url: string; anonKey: string } |
   return supabaseClient;
 }
 
+async function processPendingRecoveryUrl(client: SupabaseClient): Promise<void> {
+  if (recoveryUrlChecked || typeof window === 'undefined') return;
+  recoveryUrlChecked = true;
+
+  const info = detectInitialRecoveryContext();
+  if (info.errorMsg) {
+    cleanRecoveryUrlParams();
+    notifyRecoveryListeners(info.errorMsg);
+    return;
+  }
+
+  if (info.tokenHash) {
+    try {
+      const { data, error } = await client.auth.verifyOtp({
+        token_hash: info.tokenHash,
+        type: 'recovery'
+      });
+      cleanRecoveryUrlParams();
+      if (error || !data?.session) {
+        notifyRecoveryListeners(
+          error
+            ? mapSupabaseAuthError(error.message)
+            : 'पासवर्ड रीसेट लिंक अमान्य या समाप्त हो चुका है। कृपया नया लिंक मंगाएं।'
+        );
+        return;
+      }
+      authService.setAuthToken(data.session.access_token);
+      initialUrlWasRecovery = false;
+      notifyRecoveryListeners(null);
+    } catch {
+      cleanRecoveryUrlParams();
+      notifyRecoveryListeners('पासवर्ड रीसेट लिंक सत्यापित नहीं हो सका। कृपया नया लिंक मंगाएं।');
+    }
+  }
+}
+
 async function ensureSupabaseClient(): Promise<SupabaseClient | null> {
-  if (supabaseClient) return supabaseClient;
+  if (supabaseClient) {
+    await processPendingRecoveryUrl(supabaseClient);
+    return supabaseClient;
+  }
 
   const buildCfg = getBuildTimeSupabaseConfig();
   if (buildCfg) {
     supabaseConfigCache = buildCfg;
-    return initSupabaseClientFromConfig(buildCfg);
+    const client = initSupabaseClientFromConfig(buildCfg);
+    if (client) await processPendingRecoveryUrl(client);
+    return client;
   }
 
   if (supabaseConfigCache) {
-    return initSupabaseClientFromConfig(supabaseConfigCache);
+    const client = initSupabaseClientFromConfig(supabaseConfigCache);
+    if (client) await processPendingRecoveryUrl(client);
+    return client;
   }
 
   try {
     const status = await authService.getAdminStatus();
     if (status.supabaseConfig?.url && status.supabaseConfig?.anonKey) {
       supabaseConfigCache = status.supabaseConfig;
-      return initSupabaseClientFromConfig(supabaseConfigCache);
+      const client = initSupabaseClientFromConfig(supabaseConfigCache);
+      if (client) await processPendingRecoveryUrl(client);
+      return client;
     }
   } catch {
     // Fallback to server endpoints
@@ -309,11 +503,37 @@ async function ensureSupabaseClient(): Promise<SupabaseClient | null> {
 }
 
 async function fetchRelationalProfile(client: SupabaseClient, sbUser: SupabaseUser): Promise<Partial<UserProfile> | null> {
+  // 1. Primary Supabase Auth linked table: public.profiles (keyed by auth.users.id UUID)
+  try {
+    const { data, error } = await client
+      .from('profiles')
+      .select('id, full_name, mobile, district, department, employee_type, avatar, created_at, updated_at')
+      .eq('id', sbUser.id)
+      .maybeSingle();
+
+    if (!error && data) {
+      return {
+        name: data.full_name || undefined,
+        mobile: data.mobile || undefined,
+        district: data.district || undefined,
+        department: data.department ?? '',
+        employeeType: data.employee_type || undefined,
+        designation: data.employee_type || undefined,
+        avatar: data.avatar || undefined,
+        createdAt: data.created_at || undefined,
+        updatedAt: data.updated_at || undefined
+      };
+    }
+  } catch {
+    // Fall through to legacy portal_users check
+  }
+
+  // 2. Fallback to existing portal_users table if profiles migration has not been executed yet
   try {
     const sbId = `sb-${sbUser.id}`;
     const { data, error } = await client
       .from('portal_users')
-      .select('id, name, mobile, email, district, department, designation, avatar, is_verified, joined_date')
+      .select('id, name, mobile, email, district, department, designation, avatar, is_verified, joined_date, created_at, updated_at')
       .or(`id.eq.${sbId},id.eq.${sbUser.id}`)
       .limit(1)
       .maybeSingle();
@@ -324,28 +544,61 @@ async function fetchRelationalProfile(client: SupabaseClient, sbUser: SupabaseUs
       mobile: data.mobile || undefined,
       email: data.email || undefined,
       district: data.district || undefined,
-      department: data.department || undefined,
+      department: data.department ?? '',
       designation: data.designation || undefined,
+      employeeType: data.designation || undefined,
       avatar: data.avatar || undefined,
       isVerified: Boolean(data.is_verified),
-      joinedDate: data.joined_date || undefined
+      joinedDate: data.joined_date || undefined,
+      createdAt: data.created_at || undefined,
+      updatedAt: data.updated_at || undefined
     };
   } catch {
     return null;
   }
 }
 
-async function upsertRelationalProfile(client: SupabaseClient, profile: UserProfile): Promise<void> {
+async function upsertRelationalProfile(
+  client: SupabaseClient,
+  sbUserId: string,
+  profile: UserProfile
+): Promise<{ savedToProfiles: boolean }> {
+  const cleanUuid = sbUserId.replace(/^sb-/, '');
+  let savedToProfiles = false;
+
+  // Never persist passwords or privileged role fields into public.profiles
+  try {
+    const { error } = await client.from('profiles').upsert(
+      {
+        id: cleanUuid,
+        full_name: profile.name,
+        mobile: profile.mobile || '',
+        district: profile.district || '',
+        department: profile.department || '',
+        employee_type: profile.employeeType || profile.designation || '',
+        avatar: profile.avatar || DEFAULT_AVATAR,
+        updated_at: new Date().toISOString()
+      },
+      { onConflict: 'id' }
+    );
+    if (!error) {
+      savedToProfiles = true;
+    }
+  } catch {
+    // profiles table may not exist yet in Supabase SQL Editor
+  }
+
+  // Also sync non-sensitive metadata into portal_users for existing admin directory compatibility
   try {
     await client.from('portal_users').upsert(
       {
-        id: profile.id,
+        id: `sb-${cleanUuid}`,
         name: profile.name,
         mobile: profile.mobile || '',
         email: profile.email || null,
-        district: profile.district,
-        department: profile.department,
-        designation: profile.designation,
+        district: profile.district || UP_DISTRICTS[0],
+        department: profile.department || '',
+        designation: profile.employeeType || profile.designation || 'आउटसोर्सिंग कर्मचारी',
         avatar: profile.avatar || DEFAULT_AVATAR,
         is_verified: Boolean(profile.isVerified),
         role: 'user',
@@ -355,8 +608,10 @@ async function upsertRelationalProfile(client: SupabaseClient, profile: UserProf
       { onConflict: 'id' }
     );
   } catch {
-    // Table or RLS may not be initialized yet; Supabase user_metadata + server sync handle persistence
+    // Non-fatal
   }
+
+  return { savedToProfiles };
 }
 
 async function syncSupabaseSessionWithServer(accessToken: string): Promise<UserProfile | null> {
@@ -394,6 +649,12 @@ function mapSupabaseAuthError(message: string): string {
   }
   if (lower.includes('password should be at least')) {
     return 'पासवर्ड कम से कम 6 अक्षरों/अंकों का होना चाहिए।';
+  }
+  if (lower.includes('new password should be different') || lower.includes('same password')) {
+    return 'नया पासवर्ड आपके पुराने पासवर्ड से अलग होना चाहिए।';
+  }
+  if (lower.includes('token has expired') || lower.includes('otp_expired') || lower.includes('invalid token')) {
+    return 'सत्यापन कोड/लिंक अमान्य है या इसकी समय-सीमा समाप्त हो चुकी है। कृपया नया रीसेट लिंक या कोड मंगाएं।';
   }
   if (lower.includes('rate limit') || lower.includes('too many requests') || lower.includes('security purposes')) {
     return 'सुरक्षा कारणों से कृपया कुछ सेकंड प्रतीक्षा करके पुनः प्रयास करें।';
@@ -497,8 +758,8 @@ export const authService = {
             const serverProfile = await syncSupabaseSessionWithServer(session.access_token);
             const merged = mapSupabaseUserToProfile(verifiedSbUser, {
               ...cachedUser,
-              ...relProfile,
-              ...serverProfile
+              ...serverProfile,
+              ...relProfile
             });
             saveUserProfile(merged);
             notifyListeners(merged);
@@ -619,10 +880,10 @@ export const authService = {
             const relProfile = await fetchRelationalProfile(client, data.user);
             const serverProfile = await syncSupabaseSessionWithServer(data.session.access_token);
             const userProfile = mapSupabaseUserToProfile(data.user, {
-              ...relProfile,
-              ...serverProfile
+              ...serverProfile,
+              ...relProfile
             });
-            await upsertRelationalProfile(client, userProfile);
+            await upsertRelationalProfile(client, data.user.id, userProfile);
             saveUserProfile(userProfile);
             notifyListeners(userProfile);
             return { success: true, user: userProfile };
@@ -686,8 +947,9 @@ export const authService = {
     mobile: string;
     email?: string;
     district: string;
-    department: string;
-    designation: string;
+    department?: string;
+    employeeType?: string;
+    designation?: string;
     password: string;
   }): Promise<{
     success: boolean;
@@ -699,30 +961,36 @@ export const authService = {
     const cleanEmail = userData.email?.trim().toLowerCase();
     const cleanMobile = userData.mobile.replace(/\D/g, '').slice(-10);
     const cleanPassword = userData.password.trim();
+    const cleanDepartment = (userData.department || '').trim();
+    const cleanEmployeeType = (userData.employeeType || userData.designation || '').trim();
 
     if (cleanEmail) {
       const client = await ensureSupabaseClient();
       if (client) {
-        if (cleanPassword.length < 6) {
+        const strength = evaluatePasswordStrength(cleanPassword);
+        if (!strength.valid) {
           return {
             success: false,
-            error: 'Supabase खाते के लिए पासवर्ड कम से कम 6 अक्षरों/अंकों का होना चाहिए।'
+            error: 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए और इसमें अक्षर व अंक (या कम से कम 8 अक्षर) शामिल होने चाहिए।'
           };
         }
 
         try {
           const metadata = {
+            full_name: userData.name.trim(),
             name: userData.name.trim(),
             mobile: cleanMobile,
             district: userData.district || UP_DISTRICTS[0],
-            department: userData.department || UP_DEPARTMENTS[0],
-            designation: userData.designation.trim() || 'डाटा एंट्री ऑपरेटर',
+            department: cleanDepartment,
+            employee_type: cleanEmployeeType,
+            designation: cleanEmployeeType || 'आउटसोर्सिंग कर्मचारी',
             avatar: DEFAULT_AVATAR,
             role: 'user' as const,
             joinedDate: 'हाल ही में'
           };
 
-          const emailRedirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
+          const emailRedirectTo =
+            typeof window !== 'undefined' ? `${window.location.origin}/dashboard` : undefined;
           const { data, error } = await client.auth.signUp({
             email: cleanEmail,
             password: cleanPassword,
@@ -740,12 +1008,12 @@ export const authService = {
           if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
             return {
               success: false,
-              error: 'यह ईमेल पहले से पंजीकृत है। कृपया लॉगिन करें।'
+              error: 'यह ईमेल पहले से पंजीकृत है। कृपया लॉगिन करें। (This email is already registered.)'
             };
           }
 
           if (data?.user) {
-            // Persist hashed mobile+email credentials into portal_users / backend store for future mobile+password login
+            // Sync non-sensitive member directory record to backend without creating duplicate email errors on profiles
             try {
               await fetch('/api/auth/register', {
                 method: 'POST',
@@ -753,6 +1021,8 @@ export const authService = {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                   ...userData,
+                  department: cleanDepartment,
+                  designation: cleanEmployeeType || 'आउटसोर्सिंग कर्मचारी',
                   supabaseUserId: data.user.id,
                   skipSupabaseSignUp: true,
                   requiresEmailConfirmation: !data.session
@@ -765,10 +1035,25 @@ export const authService = {
 
           if (data?.user && data?.session) {
             this.setAuthToken(data.session.access_token);
-            const userProfile = mapSupabaseUserToProfile(data.user, metadata);
-            await upsertRelationalProfile(client, userProfile);
+            const userProfile = mapSupabaseUserToProfile(data.user, {
+              name: metadata.full_name,
+              mobile: cleanMobile,
+              district: metadata.district,
+              department: cleanDepartment,
+              employeeType: cleanEmployeeType,
+              designation: metadata.designation,
+              avatar: DEFAULT_AVATAR,
+              isVerified: Boolean(data.user.email_confirmed_at)
+            });
+            await upsertRelationalProfile(client, data.user.id, userProfile);
             const serverProfile = await syncSupabaseSessionWithServer(data.session.access_token);
-            const finalProfile = serverProfile ? { ...userProfile, ...serverProfile } : userProfile;
+            const finalProfile = serverProfile
+              ? {
+                  ...serverProfile,
+                  ...userProfile,
+                  id: data.user.id
+                }
+              : userProfile;
             saveUserProfile(finalProfile);
             notifyListeners(finalProfile);
             return { success: true, user: finalProfile };
@@ -779,7 +1064,7 @@ export const authService = {
               success: false,
               requiresEmailConfirmation: true,
               message:
-                'पंजीकरण सफल रहा! कृपया अपने ईमेल इनबॉक्स में भेजे गए सत्यापन लिंक की पुष्टि करें और फिर लॉगिन करें।'
+                'पंजीकरण सफल रहा! कृपया अपने ईमेल इनबॉक्स में भेजे गए सत्यापन लिंक की पुष्टि करें और फिर लॉगिन करें। (Verification email sent — please verify your email before signing in.)'
             };
           }
         } catch {
@@ -807,6 +1092,32 @@ export const authService = {
       return { success: true, user: data.user };
     } catch {
       return { success: false, error: 'पंजीकरण सर्वर से संपर्क नहीं हो सका।' };
+    }
+  },
+
+  async resendVerificationEmail(email: string): Promise<{ success: boolean; message: string }> {
+    const cleanEmail = email.trim().toLowerCase();
+    const client = await ensureSupabaseClient();
+    if (!client || !cleanEmail) {
+      return { success: false, message: 'सत्यापन ईमेल पुनः भेजने हेतु मान्य ईमेल आवश्यक है।' };
+    }
+    try {
+      const emailRedirectTo =
+        typeof window !== 'undefined' ? `${window.location.origin}/dashboard` : undefined;
+      const { error } = await client.auth.resend({
+        type: 'signup',
+        email: cleanEmail,
+        options: { emailRedirectTo }
+      });
+      if (error) {
+        return { success: false, message: mapSupabaseAuthError(error.message) };
+      }
+      return {
+        success: true,
+        message: 'सत्यापन लिंक पुनः भेज दिया गया है। कृपया अपना इनबॉक्स व स्पैम फ़ोल्डर जांचें।'
+      };
+    } catch {
+      return { success: false, message: 'सत्यापन ईमेल पुनः नहीं भेजा जा सका।' };
     }
   },
 
@@ -910,11 +1221,11 @@ export const authService = {
         const relProfile = await fetchRelationalProfile(client, data.user);
         const serverProfile = await syncSupabaseSessionWithServer(data.session.access_token);
         const userProfile = mapSupabaseUserToProfile(data.user, {
-          ...relProfile,
           ...serverProfile,
+          ...relProfile,
           isVerified: true
         });
-        await upsertRelationalProfile(client, userProfile);
+        await upsertRelationalProfile(client, data.user.id, userProfile);
         saveUserProfile(userProfile);
         notifyListeners(userProfile);
         return { success: true, user: userProfile };
@@ -954,45 +1265,187 @@ export const authService = {
       };
     }
 
+    const neutralConfirmation =
+      'यदि यह ईमेल पता हमारे सिस्टम में पंजीकृत है, तो पासवर्ड रीसेट लिंक भेज दिया गया है। कृपया अपना इनबॉक्स व स्पैम फ़ोल्डर जांचें। (If an account exists for this email, a reset link has been sent.)';
+
     try {
-      const redirectTo = typeof window !== 'undefined' ? window.location.origin : undefined;
+      const redirectTo =
+        typeof window !== 'undefined' ? `${window.location.origin}/reset-password` : undefined;
       const { error } = await client.auth.resetPasswordForEmail(cleanEmail, { redirectTo });
       if (error) {
-        return { success: false, message: mapSupabaseAuthError(error.message) };
+        const lower = error.message.toLowerCase();
+        // Only surface rate-limit errors; never leak whether email is registered
+        if (lower.includes('rate limit') || lower.includes('too many requests') || lower.includes('security purposes')) {
+          return { success: false, message: mapSupabaseAuthError(error.message) };
+        }
+        return { success: true, message: neutralConfirmation };
       }
       return {
         success: true,
-        message: `पासवर्ड रीसेट लिंक आपके ईमेल (${cleanEmail}) पर भेज दिया गया है।`
+        message: neutralConfirmation
       };
     } catch {
       return { success: false, message: 'पासवर्ड रीसेट अनुरोध विफल रहा।' };
     }
   },
 
-  async completePasswordRecovery(newPassword: string): Promise<{ success: boolean; error?: string }> {
-    const cleanPass = newPassword.trim();
-    if (cleanPass.length < 6) {
-      return { success: false, error: 'नया पासवर्ड कम से कम 6 अक्षरों/अंकों का होना चाहिए।' };
+  async verifyPasswordResetOtp(
+    email: string,
+    token: string
+  ): Promise<{ success: boolean; error?: string }> {
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanToken = token.trim().replace(/\D/g, '');
+    if (cleanToken.length < 6) {
+      return { success: false, error: 'कृपया अपने ईमेल में प्राप्त 6-अंकीय रीसेट कोड दर्ज करें।' };
     }
+
+    const client = await ensureSupabaseClient();
+    if (!client) {
+      return { success: false, error: 'Supabase सेवा उपलब्ध नहीं है।' };
+    }
+
+    try {
+      const { data, error } = await client.auth.verifyOtp({
+        email: cleanEmail,
+        token: cleanToken,
+        type: 'recovery'
+      });
+      if (error || !data?.session) {
+        return {
+          success: false,
+          error: error ? mapSupabaseAuthError(error.message) : 'अमान्य अथवा समाप्त हो चुका रिकवरी कोड।'
+        };
+      }
+      this.setAuthToken(data.session.access_token);
+      pendingPasswordRecovery = true;
+      pendingRecoveryError = null;
+      return { success: true };
+    } catch {
+      return { success: false, error: 'रिकवरी कोड सत्यापन विफल रहा।' };
+    }
+  },
+
+  async hasActiveRecoverySession(): Promise<boolean> {
+    if (pendingPasswordRecovery) return true;
+    const client = await ensureSupabaseClient();
+    if (!client) return false;
+    try {
+      const {
+        data: { session }
+      } = await client.auth.getSession();
+      return Boolean(session?.user);
+    } catch {
+      return false;
+    }
+  },
+
+  async completePasswordRecovery(
+    newPassword: string,
+    options?: { signOutAfterReset?: boolean }
+  ): Promise<{ success: boolean; user?: UserProfile; error?: string }> {
+    const cleanPass = newPassword.trim();
+    const strength = evaluatePasswordStrength(cleanPass);
+    if (!strength.valid) {
+      return {
+        success: false,
+        error: 'नया पासवर्ड कम से कम 6 अक्षरों का होना चाहिए और इसमें अक्षर व अंक (या कम से कम 8 अक्षर) शामिल होने चाहिए।'
+      };
+    }
+
     const client = await ensureSupabaseClient();
     if (!client) {
       return { success: false, error: 'Supabase सेवा उपलब्ध नहीं है।' };
     }
     try {
+      const {
+        data: { session }
+      } = await client.auth.getSession();
+      if (!session?.user) {
+        return {
+          success: false,
+          error: 'पासवर्ड रीसेट सत्र समाप्त हो गया है। कृपया पुनः ईमेल रीसेट लिंक मंगाएं।'
+        };
+      }
+
       const { data, error } = await client.auth.updateUser({ password: cleanPass });
       if (error) {
         return { success: false, error: mapSupabaseAuthError(error.message) };
       }
+
       pendingPasswordRecovery = false;
+      pendingRecoveryError = null;
+      initialUrlWasRecovery = false;
+      cleanRecoveryUrlParams();
+
+      if (options?.signOutAfterReset !== false) {
+        try {
+          await client.auth.signOut();
+        } catch {
+          // Ignored
+        }
+        this.setAuthToken(null);
+        saveUserProfile(null);
+        notifyListeners(null);
+        return { success: true };
+      }
+
+      const {
+        data: { session: activeSession }
+      } = await client.auth.getSession();
+      const accessToken = activeSession?.access_token || session.access_token;
+      if (accessToken) {
+        this.setAuthToken(accessToken);
+      }
+
       if (data?.user) {
-        const mapped = mapSupabaseUserToProfile(data.user, this.getCurrentUser());
+        const relProfile = await fetchRelationalProfile(client, data.user);
+        const mapped = mapSupabaseUserToProfile(data.user, {
+          ...this.getCurrentUser(),
+          ...relProfile,
+          isVerified: true
+        });
+        await upsertRelationalProfile(client, data.user.id, mapped);
         saveUserProfile(mapped);
         notifyListeners(mapped);
+        return { success: true, user: mapped };
       }
       return { success: true };
     } catch {
       return { success: false, error: 'पासवर्ड अपडेट करने में त्रुटि हुई।' };
     }
+  },
+
+  async changePassword(newPassword: string): Promise<{ success: boolean; error?: string }> {
+    const cleanPass = newPassword.trim();
+    const strength = evaluatePasswordStrength(cleanPass);
+    if (!strength.valid) {
+      return {
+        success: false,
+        error: 'नया पासवर्ड कम से कम 6 अक्षरों का होना चाहिए और इसमें अक्षर व अंक (या कम से कम 8 अक्षर) शामिल होने चाहिए।'
+      };
+    }
+
+    const client = await ensureSupabaseClient();
+    if (client) {
+      try {
+        const {
+          data: { session }
+        } = await client.auth.getSession();
+        if (session?.user) {
+          const { error } = await client.auth.updateUser({ password: cleanPass });
+          if (error) {
+            return { success: false, error: mapSupabaseAuthError(error.message) };
+          }
+          return { success: true };
+        }
+      } catch {
+        return { success: false, error: 'पासवर्ड अपडेट करने में त्रुटि हुई।' };
+      }
+    }
+
+    // Fallback for non-Supabase mobile sessions
+    const res = await this.updateProfile({ password: cleanPass });
+    return { success: res.success, error: res.error };
   },
 
   consumePendingPasswordRecovery(): boolean {
@@ -1001,11 +1454,20 @@ export const authService = {
     return val;
   },
 
+  getPendingRecoveryState(): { active: boolean; error: string | null } {
+    return { active: pendingPasswordRecovery, error: pendingRecoveryError };
+  },
+
+  clearPendingRecoveryState(): void {
+    pendingPasswordRecovery = false;
+    pendingRecoveryError = null;
+  },
+
   subscribePasswordRecovery(listener: RecoveryListener): () => void {
     recoveryListeners.add(listener);
-    if (pendingPasswordRecovery) {
+    if (pendingPasswordRecovery || pendingRecoveryError) {
       try {
-        listener();
+        listener(pendingRecoveryError);
       } catch {
         // Ignored
       }
@@ -1082,13 +1544,29 @@ export const authService = {
           }
 
           const existingMeta = (session.user.user_metadata || {}) as Record<string, any>;
+          const nextName = updates.name !== undefined ? updates.name.trim() : existingMeta.full_name || existingMeta.name || current?.name || '';
+          const nextDistrict = updates.district !== undefined ? updates.district.trim() : existingMeta.district || current?.district || '';
+          const nextDepartment = updates.department !== undefined ? updates.department.trim() : existingMeta.department ?? current?.department ?? '';
+          const nextEmployeeType =
+            updates.employeeType !== undefined
+              ? updates.employeeType.trim()
+              : updates.designation !== undefined
+              ? updates.designation.trim()
+              : existingMeta.employee_type ?? current?.employeeType ?? '';
+          const nextMobile =
+            updates.mobile !== undefined
+              ? updates.mobile.replace(/\D/g, '').slice(-10)
+              : existingMeta.mobile ?? current?.mobile ?? '';
+
           const nextMeta: Record<string, any> = {
             ...existingMeta,
-            name: updates.name?.trim() || existingMeta.name || current?.name,
-            district: updates.district?.trim() || existingMeta.district || current?.district,
-            department: updates.department?.trim() || existingMeta.department || current?.department,
-            designation: updates.designation?.trim() || existingMeta.designation || current?.designation,
-            mobile: updates.mobile !== undefined ? updates.mobile : existingMeta.mobile ?? current?.mobile,
+            full_name: nextName,
+            name: nextName,
+            district: nextDistrict,
+            department: nextDepartment,
+            employee_type: nextEmployeeType,
+            designation: nextEmployeeType || existingMeta.designation || 'आउटसोर्सिंग कर्मचारी',
+            mobile: nextMobile,
             avatar: updates.avatar || existingMeta.avatar || current?.avatar,
             savedPostIds: updates.savedPostIds ?? existingMeta.savedPostIds ?? current?.savedPostIds,
             savedOrderIds: updates.savedOrderIds ?? existingMeta.savedOrderIds ?? current?.savedOrderIds,
@@ -1107,8 +1585,17 @@ export const authService = {
 
           if (data?.user) {
             updatedViaSupabase = true;
-            supabaseProfile = mapSupabaseUserToProfile(data.user, current);
-            await upsertRelationalProfile(client, supabaseProfile);
+            supabaseProfile = mapSupabaseUserToProfile(data.user, {
+              ...current,
+              name: nextName,
+              district: nextDistrict,
+              department: nextDepartment,
+              employeeType: nextEmployeeType || undefined,
+              designation: nextEmployeeType || current?.designation || 'आउटसोर्सिंग कर्मचारी',
+              mobile: nextMobile || undefined,
+              avatar: nextMeta.avatar
+            });
+            await upsertRelationalProfile(client, data.user.id, supabaseProfile);
           }
         }
       } catch {
@@ -1116,8 +1603,9 @@ export const authService = {
       }
     }
 
-    // Sync profile updates with backend server (handles HttpOnly cookie sessions & relational DB sync)
+    // Sync profile updates with backend server (never forward password if already updated via Supabase Auth)
     const token = this.getAuthToken();
+    const { password: _omittedPwd, ...safeBackendPayload } = updates;
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers.Authorization = `Bearer ${token}`;
@@ -1125,13 +1613,13 @@ export const authService = {
         method: 'POST',
         credentials: 'include',
         headers,
-        body: JSON.stringify(updates)
+        body: JSON.stringify(updatedViaSupabase ? safeBackendPayload : updates)
       });
       const data = await res.json();
       if (res.ok && data.success && data.user) {
         const mergedUser: UserProfile = {
-          ...(supabaseProfile || {}),
           ...data.user,
+          ...(supabaseProfile || {}),
           savedPostIds: updates.savedPostIds ?? supabaseProfile?.savedPostIds ?? data.user.savedPostIds,
           savedOrderIds: updates.savedOrderIds ?? supabaseProfile?.savedOrderIds ?? data.user.savedOrderIds,
           savedNewsIds: updates.savedNewsIds ?? supabaseProfile?.savedNewsIds ?? data.user.savedNewsIds

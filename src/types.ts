@@ -141,11 +141,15 @@ export interface UserProfile {
   district: string;
   department: string;
   designation: string;
+  employeeType?: string;
   avatar: string;
   isVerified?: boolean;
   isAdmin?: boolean;
   role?: 'admin' | 'user';
   joinedDate?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  unreadCount?: number;
   savedPostIds?: string[];
   savedOrderIds?: string[];
   savedNewsIds?: string[];
@@ -182,6 +186,11 @@ export type PageView =
   | { type: 'talk-corner'; category?: string; postId?: string }
   | { type: 'employee-hub'; tab?: string }
   | { type: 'profile' }
+  | { type: 'dashboard'; tab?: 'overview' | 'edit' | 'password' }
+  | { type: 'login' }
+  | { type: 'register' }
+  | { type: 'forgot-password' }
+  | { type: 'reset-password' }
   | { type: 'search'; query: string }
   | { type: 'about' }
   | { type: 'contact' }

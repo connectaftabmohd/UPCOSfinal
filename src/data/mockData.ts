@@ -75,7 +75,7 @@ export const DEPARTMENTS_DATA: Department[] = [
     description: 'वन स्टॉप सेंटर, चाइल्ड हेल्पलाइन, ब्लॉक स्तरीय पोषण समन्वयक व आंगनबाड़ी सहयोगियों से संबंधित सेवा शर्तें व भुगतान नियम।',
     estimatedEmployees: '45,000+',
     orderCount: 16,
-    newsCount: 27,
+    newsCount: 28,
     nodalPortal: 'http://icdsupweb.org',
   },
   {
@@ -114,6 +114,139 @@ export const DEPARTMENTS_DATA: Department[] = [
 ];
 
 export const NEWS_DATA: NewsItem[] = [
+  {
+    id: 'post-mahila-kalyan-hardoi-case-worker-gender-specialist-2026',
+    slug: 'up-mahila-kalyan-hardoi-case-worker-gender-specialist-vacancy-2026',
+    title: 'महिला कल्याण विभाग, हरदोई भर्ती 2026: Case Worker (₹25,000/माह) व Gender Specialist (₹24,250/माह) पदों पर थर्ड-पार्टी आवेदन — योग्यता, अनुभव व रैंडमाइजेशन चयन प्रक्रिया',
+    englishTitle: 'UP Mahila Kalyan Vibhag Hardoi Recruitment 2026: Case Worker (₹25,000/Month, Female Only) & Gender Specialist (₹24,250/Month) Outsourcing Vacancies',
+    category: 'भर्ती एवं तैनाती',
+    department: 'महिला कल्याण विभाग, उत्तर प्रदेश (हरदोई)',
+    departmentId: 'women-child',
+    featuredImage: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1200&q=80',
+    shortDescription: 'उत्तर प्रदेश के हरदोई जनपद में महिला कल्याण विभाग के अंतर्गत Case Worker (1 पद, केवल महिला, वेतन ₹25,000/माह, आयु 21–40 वर्ष, अंतिम तिथि 13-12-2026) और Gender Specialist (1 पद, पुरुष व महिला, वेतन ₹24,250/माह, आयु 21–50 वर्ष, अंतिम तिथि 16-12-2026) पदों पर थर्ड-पार्टी भर्ती। दोनों पदों हेतु स्नातक एवं NGO/Social Services सेक्टर में 3 वर्ष का अनुभव अनिवार्य।',
+    fullContent: [
+      'उत्तर प्रदेश के **हरदोई (Hardoi)** जनपद में **महिला कल्याण विभाग** के अंतर्गत सामाजिक सुरक्षा एवं महिला सशक्तिकरण कार्यक्रमों के संचालन हेतु **Case Worker (केस वर्कर — 1 पद)** तथा **Gender Specialist (जेंडर स्पेशलिस्ट — 1 पद)** की थर्ड-पार्टी आउटसोर्सिंग भर्ती उत्तर प्रदेश सेवायोजन पोर्टल (`sewayojan.up.nic.in`) पर जारी की गई है। जहां **Case Worker** पद पर **₹25,000 प्रति माह** मानदेय के साथ **केवल महिला** अभ्यर्थी (अंतिम तिथि **13-12-2026**) पात्र हैं, वहीं **Gender Specialist** पद पर **₹24,250 प्रति माह** मानदेय के साथ **पुरुष एवं महिला** दोनों अभ्यर्थी (अंतिम तिथि **16-12-2026**) आवेदन कर सकते हैं।',
+
+      '> **भर्ती प्रकृति स्पष्टीकरण (Important Clarification):** यह स्थायी सरकारी नौकरी (Permanent Government Job) नहीं है, बल्कि **महिला कल्याण विभाग, उत्तर प्रदेश (हरदोई)** के अंतर्गत **थर्ड पार्टी / आउटसोर्सिंग भर्ती (Third-Party Outsourcing Recruitment)** है। यह लेख केवल जन-सूचना और अभ्यर्थी मार्गदर्शन के लिए प्रकाशित है; UPCOS एक स्वतंत्र सूचना पोर्टल है, कोई सरकारी वेबसाइट नहीं।',
+
+      '### 📋 1. भर्ती का संक्षिप्त विवरण (Recruitment Overview)',
+      '| विवरण (Particulars) | Case Worker (हरदोई) | Gender Specialist (हरदोई) |',
+      '| :--- | :--- | :--- |',
+      '| **विभाग का नाम (Department)** | महिला कल्याण विभाग | महिला कल्याण विभाग |',
+      '| **पदनाम (Post Name)** | **Case Worker** | **Gender Specialist** |',
+      '| **कुल रिक्तियां (Total Vacancies)** | **1 पद** | **1 पद** |',
+      '| **रिक्ति की प्रकृति** | थर्ड पार्टी (Third-Party / Outsourcing) | थर्ड पार्टी (Third-Party / Outsourcing) |',
+      '| **अपेक्षित वर्ग (Eligible Gender)** | **केवल महिला (Female Only)** | **पुरुष, महिला (Male & Female Both)** |',
+      '| **मासिक वेतन / मानदेय** | **₹25,000/माह** (सीमा: ₹20,001 – ₹30,000) | **₹24,250/माह** (सीमा: ₹20,001 – ₹30,000) |',
+      '| **आयु सीमा (सामान्य)** | **न्यूनतम 21 वर्ष — अधिकतम 40 वर्ष** | **न्यूनतम 21 वर्ष — अधिकतम 50 वर्ष** |',
+      '| **अपेक्षित अनुभव** | **3 वर्ष 0 माह** (`NGO/Social Services`) | **3 वर्ष 0 माह** (`NGO/Social Services`) |',
+      '| **कार्य स्थल (Job Location)** | **हरदोई**, उत्तर प्रदेश (स्थानीय निवासी अनिवार्य) | **हरदोई**, उत्तर प्रदेश (स्थानीय कार्य हेतु इच्छुक) |',
+      '| **रिक्ति पोस्ट करने की तिथि** | **27-11-2026** | **08-12-2026** |',
+      '| **आवेदन की अंतिम तिथि** | **13-12-2026** | **16-12-2026** |',
+      '| **आधिकारिक पोर्टल** | [sewayojan.up.nic.in/jobs.aspx](https://sewayojan.up.nic.in/jobs.aspx) | [sewayojan.up.nic.in/jobs.aspx](https://sewayojan.up.nic.in/jobs.aspx) |',
+
+      '### 🎓 2. पदवार अनिवार्य शैक्षिक योग्यता एवं कार्य अनुभव (Eligibility & Experience)',
+      '**1. Case Worker (केस वर्कर — 1 पद | केवल महिला | ₹25,000/माह):**',
+      '- **शिक्षा समूह / वर्ग (स्ट्रीम):** `Graduate` (`Arts`, `Law`, `Social Work`)।\n- **मान्य शिक्षा स्तर / डिग्री:** `B.A.`, `B.A.LLB`, `LL.B`, `B.A. LLB`।\n- **मान्य विषय (Subjects):** `Psychology`, `Psychology (Social)`, `Social Science`, `Social Work`, `Sociology`, `Law` (विधि शास्त्र / समाज कार्य / समाजशास्त्र / सामाजिक विज्ञान / मनोविज्ञान में स्नातक)।\n- **अनिवार्य अनुभव:** सरकारी या गैर-सरकारी कार्यक्रम / प्रोजेक्ट में **महिलाओं के विरुद्ध हिंसा के क्षेत्र में कार्य किए जाने का कम से कम 03 वर्ष का अनुभव** (`NGO/Social Services` सेक्टर)।\n- **निवास व कार्य विवरण:** अभ्यर्थी का **स्थानीय निवासी होना अनिवार्य है**। पीड़ित महिलाओं के प्रकरणों के प्रबंधन, परामर्श, कानूनी/चिकित्सीय समन्वय एवं फॉलो-अप से जुड़े कार्य।',
+
+      '**2. Gender Specialist (जेंडर स्पेशलिस्ट — 1 पद | पुरुष एवं महिला | ₹24,250/माह):**',
+      '- **शिक्षा समूह / वर्ग (स्ट्रीम):** `Graduate` (`Arts`)।\n- **मान्य शिक्षा स्तर / डिग्री:** `B.A.`, `B.S.W`।\n- **मान्य विषय (Subjects):** `Social Science`, `Social Work` (विधि द्वारा स्थापित किसी विश्वविद्यालय से समाज कार्य / अन्य सामाजिक विषयों में स्नातक)।\n- **वरीयता (Preference):** **परास्नातक (Post Graduate)** डिग्रीधारक अभ्यर्थियों को चयन में **वरीयता** प्रदान की जाएगी।\n- **अनिवार्य अनुभव:** सरकारी या गैर-सरकारी संगठनों में **जेण्डर केन्द्रित कार्यक्रमों (Gender-Focused Programmes)** में कम से कम **03 साल का अनुभव** (`NGO/Social Services` सेक्टर)।',
+
+      '### 📌 3. चयन प्रक्रिया व महत्वपूर्ण विशेष सूचना (Important Selection Notice)',
+      '> **विशेष सूचना (Gender Specialist / रैंडमाइजेशन चयन प्रक्रिया):** विभाग द्वारा स्पष्ट निर्देश दिया गया है कि केवल ऐसे ही अभ्यर्थी आवेदन करें जो **स्थानीय स्तर पर कार्य करने के इच्छुक हों** तथा **रैंडमाइजेशन चयन प्रक्रिया (Randomization Selection Process)** हेतु निर्धारित तिथि एवं समय पर स्वयं उपस्थित हो सकें। जो अभ्यर्थी साक्षात्कार/रैंडमाइजेशन प्रक्रिया में उपस्थित होने अथवा चयन के बाद कार्य ग्रहण करने में असमर्थ हों, उनसे अनुरोध है कि वे आवेदन न करें ताकि चयन प्रक्रिया का सुचारु संचालन सुनिश्चित किया जा सके।',
+      '- **Case Worker (हरदोई)** के लिए **स्थानीय निवासी (हरदोई जनपद)** होना अनिवार्य शर्त के रूप में दर्ज है और केवल **महिला** अभ्यर्थी आवेदन हेतु पात्र हैं।',
+      '- **वेतन एवं सामाजिक सुरक्षा:** दोनों पदों पर वेतन सीमा **₹20,001 – ₹30,000** के अंतर्गत क्रमशः **₹25,000/माह** और **₹24,250/माह** मानदेय तय है। थर्ड-पार्टी आउटसोर्सिंग में EPF/ESI कटौती व इन-हैंड वेतन का अनुमान जानने के लिए [UPCOS कर्मचारी सूचना हब एवं वेतन कैलकुलेटर](https://upcos.netlify.app/employee-hub) देखें।',
+
+      '### 🔍 4. ऑनलाइन आवेदन कैसे करें? (How to Apply)',
+      '1. उत्तर प्रदेश सेवायोजन पोर्टल की आधिकारिक वेबसाइट [sewayojan.up.nic.in](https://sewayojan.up.nic.in/) पर **Jobseeker** के रूप में लॉगिन करें (नए अभ्यर्थी पहले रजिस्ट्रेशन पूर्ण करें)।\n2. अपनी प्रोफाइल में **शैक्षिक योग्यता** (`B.A.` / `B.S.W.` / `LL.B` / `B.A.LLB` और संबंधित विषय), **परास्नातक विवरण** (यदि लागू हो) तथा `NGO/Social Services` सेक्टर में **3 वर्ष का कार्य अनुभव** अवश्य अपडेट करें।\n3. [Jobs अनुभाग (sewayojan.up.nic.in/jobs.aspx)](https://sewayojan.up.nic.in/jobs.aspx) पर जाकर विभाग **"महिला कल्याण विभाग"** तथा जनपद **"हरदोई"** चुनकर **Case Worker** या **Gender Specialist** पद खोजें।\n4. पात्रता शर्तों (निवास व रैंडमाइजेशन उपस्थिति) की पुष्टि करने के बाद अंतिम तिथि (**Case Worker: 13-12-2026**, **Gender Specialist: 16-12-2026**) से पहले **"आवेदन करें"** पर क्लिक करके आवेदन सबमिट करें।',
+
+      '### 📅 5. महत्वपूर्ण तिथियां एवं लिंक (Important Dates & Links)',
+      '| गतिविधि | Case Worker | Gender Specialist |',
+      '| :--- | :--- | :--- |',
+      '| **रिक्ति पोस्ट तिथि** | 27-11-2026 | 08-12-2026 |',
+      '| **आवेदन की अंतिम तिथि** | **13-12-2026** | **16-12-2026** |',
+      '| **UPCOS सूचना प्रकाशन तिथि** | 12-12-2026 | 12-12-2026 |',
+
+      '- **आधिकारिक सेवायोजन जॉब्स पोर्टल (Apply Online):** [sewayojan.up.nic.in/jobs.aspx](https://sewayojan.up.nic.in/jobs.aspx)\n- **UPCOS आंतरिक श्रेणियां:** [महिला कल्याण एवं ICDS विभाग](https://upcos.netlify.app/departments/women-child) | [ताज़ा यूपी आउटसोर्सिंग भर्तियां](https://upcos.netlify.app/news) | [उत्तर प्रदेश शासनादेश](https://upcos.netlify.app/shasanadesh) | [कर्मचारी सूचना हब](https://upcos.netlify.app/employee-hub)',
+
+      '> **सावधानी एवं अस्वीकरण:** यूपी सेवायोजन पोर्टल पर आवेदन पूर्णतः निःशुल्क है। नौकरी या रैंडमाइजेशन चयन दिलाने के नाम पर किसी भी व्यक्ति या एजेंसी को धनराशि न दें। UPCOS एक स्वतंत्र समाचार एवं सूचना पोर्टल है, कोई सरकारी वेबसाइट नहीं — अंतिम आवेदन से पूर्व [sewayojan.up.nic.in/jobs.aspx](https://sewayojan.up.nic.in/jobs.aspx) पर आधिकारिक विवरण अवश्य सत्यापित करें।',
+
+      '### ❓ 6. अक्सर पूछे जाने वाले प्रश्न (FAQs)',
+      '**प्रश्न 1: हरदोई में महिला कल्याण विभाग की किस-किस पद पर भर्ती निकली है?**\nउत्तर: **Case Worker (1 पद — ₹25,000/माह)** और **Gender Specialist (1 पद — ₹24,250/माह)** कुल 2 पदों पर थर्ड-पार्टी भर्ती निकली है।',
+      '**प्रश्न 2: क्या Case Worker पद पर पुरुष अभ्यर्थी आवेदन कर सकते हैं?**\nउत्तर: नहीं, सेवायोजन विज्ञापन के अनुसार **Case Worker** पद के लिए अपेक्षित वर्ग केवल **महिला** निर्धारित है तथा स्थानीय निवासी होना अनिवार्य है। वहीं **Gender Specialist** पद पर **पुरुष और महिला दोनों** आवेदन कर सकते हैं।',
+      '**प्रश्न 3: दोनों पदों के लिए कितना कार्य अनुभव और आयु सीमा तय है?**\nउत्तर: दोनों पदों पर `NGO/Social Services` सेक्टर में **3 वर्ष का अनुभव** अनिवार्य है। आयु सीमा **Case Worker** के लिए **21–40 वर्ष** और **Gender Specialist** के लिए **21–50 वर्ष** है।',
+      '**प्रश्न 4: दोनों पदों पर आवेदन की अंतिम तिथि क्या है?**\nउत्तर: **Case Worker** के लिए अंतिम तिथि **13-12-2026** और **Gender Specialist** के लिए **16-12-2026** है।',
+
+      '### 📝 निष्कर्ष (Conclusion)',
+      '**हरदोई (उत्तर प्रदेश)** में महिला कल्याण एवं सामाजिक सेवा क्षेत्र में अनुभवी अभ्यर्थियों के लिए **Case Worker (₹25,000/माह)** और **Gender Specialist (₹24,250/माह)** पदों पर कार्य करने का यह महत्वपूर्ण अवसर है। सभी शर्तें पूर्ण करने वाले पात्र अभ्यर्थी अंतिम तिथि से पूर्व [sewayojan.up.nic.in/jobs.aspx](https://sewayojan.up.nic.in/jobs.aspx) पर ऑनलाइन आवेदन करें।'
+    ],
+    keyHighlights: [
+      '🏛️ विभाग व जिला: महिला कल्याण विभाग, उत्तर प्रदेश — कार्य स्थल: हरदोई (थर्ड-पार्टी आउटसोर्सिंग भर्ती)',
+      '👩 Case Worker (1 पद | केवल महिला): ₹25,000/माह | आयु 21–40 वर्ष | B.A./LL.B/B.A.LLB (विधि/समाज कार्य/समाजशास्त्र/सामाजिक विज्ञान/मनोविज्ञान) + 3 वर्ष अनुभव | स्थानीय निवासी अनिवार्य | अंतिम तिथि: 13-12-2026',
+      '👥 Gender Specialist (1 पद | पुरुष व महिला): ₹24,250/माह | आयु 21–50 वर्ष | B.A./B.S.W (Social Science/Social Work, PG को वरीयता) + 3 वर्ष जेंडर कार्यक्रम अनुभव | अंतिम तिथि: 16-12-2026',
+      '📋 चयन निर्देश: रैंडमाइजेशन चयन प्रक्रिया हेतु निर्धारित तिथि पर स्थानीय उपस्थिति एवं कार्य ग्रहण करने हेतु इच्छुक अभ्यर्थी ही आवेदन करें'
+    ],
+    source: 'उत्तर प्रदेश सेवायोजन पोर्टल (महिला कल्याण विभाग, हरदोई)',
+    sourceUrl: 'https://sewayojan.up.nic.in/jobs.aspx',
+    publicationDate: '2026-12-12',
+    publishedTime: '11:30 AM',
+    author: 'रोजगार डेस्क, UPCOS',
+    tags: [
+      'Hardoi Mahila Kalyan Vacancy 2026',
+      'Case Worker Vacancy Hardoi 2026',
+      'Gender Specialist Vacancy Hardoi 2026',
+      'UP Mahila Kalyan Vibhag Recruitment 2026',
+      'UP Sewayojan Hardoi Jobs 2026',
+      'NGO Social Services Jobs UP 2026',
+      'Women Welfare Department Outsourcing UP'
+    ],
+    jobPostings: [
+      {
+        identifier: 'sewayojan-mahila-kalyan-hardoi-case-worker-2026',
+        title: 'Case Worker (केवल महिला) — महिला कल्याण विभाग, हरदोई (उत्तर प्रदेश)',
+        description: 'महिला कल्याण विभाग, उत्तर प्रदेश (हरदोई) में Case Worker (1 पद, केवल महिला, स्थानीय निवासी अनिवार्य) की थर्ड-पार्टी भर्ती। योग्यता: विधि शास्त्र/समाज कार्य/समाजशास्त्र/सामाजिक विज्ञान/मनोविज्ञान में स्नातक (B.A./B.A.LLB/LL.B) एवं महिलाओं के विरुद्ध हिंसा क्षेत्र में 3 वर्ष का अनुभव। वेतन ₹25,000/माह।',
+        hiringOrganization: 'महिला कल्याण विभाग, हरदोई (उत्तर प्रदेश)',
+        sameAs: 'https://sewayojan.up.nic.in/jobs.aspx',
+        locality: 'Hardoi',
+        region: 'Uttar Pradesh',
+        country: 'IN',
+        salaryValue: 25000,
+        salaryMinValue: 20001,
+        salaryMaxValue: 30000,
+        salaryCurrency: 'INR',
+        salaryUnit: 'MONTH',
+        datePosted: '2026-11-27',
+        validThrough: '2026-12-13T23:59:59+05:30',
+        employmentType: 'CONTRACTOR',
+        qualifications: 'Graduate (B.A., B.A.LLB, LL.B) in Psychology, Social Science, Social Work, Sociology, or Law; local resident of Hardoi required',
+        experienceRequirements: '3 Years in NGO/Social Services (Violence Against Women projects)'
+      },
+      {
+        identifier: 'sewayojan-mahila-kalyan-hardoi-gender-specialist-2026',
+        title: 'Gender Specialist — महिला कल्याण विभाग, हरदोई (उत्तर प्रदेश)',
+        description: 'महिला कल्याण विभाग, उत्तर प्रदेश (हरदोई) में Gender Specialist (1 पद, पुरुष एवं महिला) की थर्ड-पार्टी भर्ती। योग्यता: समाज कार्य/सामाजिक विज्ञान में स्नातक (B.A./B.S.W., परास्नातक को वरीयता) एवं जेण्डर केन्द्रित कार्यक्रमों में 3 वर्ष का अनुभव। वेतन ₹24,250/माह।',
+        hiringOrganization: 'महिला कल्याण विभाग, हरदोई (उत्तर प्रदेश)',
+        sameAs: 'https://sewayojan.up.nic.in/jobs.aspx',
+        locality: 'Hardoi',
+        region: 'Uttar Pradesh',
+        country: 'IN',
+        salaryValue: 24250,
+        salaryMinValue: 20001,
+        salaryMaxValue: 30000,
+        salaryCurrency: 'INR',
+        salaryUnit: 'MONTH',
+        datePosted: '2026-12-08',
+        validThrough: '2026-12-16T23:59:59+05:30',
+        employmentType: 'CONTRACTOR',
+        qualifications: 'Graduate (B.A., B.S.W) in Social Science or Social Work (Post Graduate preferred)',
+        experienceRequirements: '3 Years in NGO/Social Services (Gender-focused programmes)'
+      }
+    ],
+    isFeatured: true,
+    isBreaking: true,
+    isMostRead: true,
+    readTime: '5 मिनट'
+  },
   {
     id: 'post-vyavsayik-shiksha-technical-instructor-4-trades-2026',
     slug: 'up-vyavsayik-shiksha-iti-technical-instructor-4-districts-vacancy-2026',
@@ -2935,6 +3068,7 @@ export const FAQS_DATA: FAQItem[] = [
 ];
 
 export const BREAKING_NEWS_ITEMS = [
+  '📢 हरदोई भर्ती 2026: महिला कल्याण विभाग में Case Worker (₹25,000/माह, अंतिम तिथि 13-12-2026) व Gender Specialist (₹24,250/माह, अंतिम तिथि 16-12-2026) पदों पर आवेदन।',
   '📢 यूपी ITI भर्ती 2026 (अंतिम तिथि 13-12-2026): व्यवसायिक शिक्षा विभाग में Technical Instructor (4 पद — गौतम बुद्ध नगर, बुलन्दशहर, मेरठ व बागपत) पर आवेदन (वेतन ₹25,000/माह)।',
   '📢 लखनऊ भर्ती 2026 (अंतिम तिथि 15-12-2026): उ.प्र. राज्य युवा कल्याण विभाग में Sport Coach (2 पद) पर बिना अनुभव आवेदन — ₹18,100/माह (खिलाड़ी/Graduate) व ₹25,000/माह (B.P.Ed/NIS/LNIPE)।',
   '📢 बाराबंकी ITI भर्ती 2026 (अंतिम तिथि 03-12-2026): व्यवसायिक शिक्षा विभाग में Instructor Plumber (2 पद) व Instructor Welder (1 पद) पर आवेदन (वेतन ₹20,969/माह, B.Tech/Diploma/ITI + NCIC)।',

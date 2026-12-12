@@ -18,9 +18,10 @@ import {
   Mail,
   Calendar,
   Lock,
-  KeyRound
+  KeyRound,
+  LayoutDashboard
 } from 'lucide-react';
-import { authService, UP_DISTRICTS, UP_DEPARTMENTS } from '../services/authService';
+import { authService, UP_DISTRICTS, UP_DEPARTMENTS, UP_EMPLOYEE_TYPES } from '../services/authService';
 import { UserProfile, PageView } from '../types';
 
 interface UserProfileModalProps {
@@ -41,8 +42,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(user?.name || '');
   const [district, setDistrict] = useState(user?.district || UP_DISTRICTS[0]);
-  const [department, setDepartment] = useState(user?.department || UP_DEPARTMENTS[0]);
-  const [designation, setDesignation] = useState(user?.designation || '');
+  const [department, setDepartment] = useState(user?.department || '');
+  const [employeeType, setEmployeeType] = useState(user?.employeeType || user?.designation || '');
   const [newPassword, setNewPassword] = useState('');
   const [activeSubTab, setActiveSubTab] = useState<'profile' | 'saved'>('profile');
   const [saveError, setSaveError] = useState('');
@@ -52,8 +53,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     if (user && isOpen) {
       setName(user.name || '');
       setDistrict(user.district || UP_DISTRICTS[0]);
-      setDepartment(user.department || UP_DEPARTMENTS[0]);
-      setDesignation(user.designation || '');
+      setDepartment(user.department || '');
+      setEmployeeType(
+        user.employeeType ||
+          (user.designation && user.designation !== 'आउटसोर्सिंग कर्मचारी' ? user.designation : '')
+      );
       setSaveError('');
     }
   }, [user, isOpen]);
@@ -68,7 +72,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       name,
       district,
       department,
-      designation,
+      employeeType,
+      designation: employeeType || 'आउटसोर्सिंग कर्मचारी',
       ...(newPassword.trim() ? { password: newPassword.trim() } : {})
     });
     setIsSaving(false);
@@ -180,9 +185,9 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     <div className="flex items-center justify-between pb-2 border-b border-slate-200/60 dark:border-slate-700">
                       <span className="text-slate-500 flex items-center gap-1.5">
                         <Briefcase className="w-3.5 h-3.5 text-blue-600" />
-                        <span>पदनाम (Designation):</span>
+                        <span>कर्मचारी श्रेणी / पद:</span>
                       </span>
-                      <span className="font-bold text-slate-900 dark:text-white">{user.designation}</span>
+                      <span className="font-bold text-slate-900 dark:text-white">{user.employeeType || user.designation || 'निर्दिष्ट नहीं'}</span>
                     </div>
 
                     <div className="flex items-center justify-between pb-2 border-b border-slate-200/60 dark:border-slate-700">
@@ -190,7 +195,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                         <Building2 className="w-3.5 h-3.5 text-blue-600" />
                         <span>विभाग (Department):</span>
                       </span>
-                      <span className="font-bold text-slate-900 dark:text-white truncate max-w-[220px]">{user.department}</span>
+                      <span className="font-bold text-slate-900 dark:text-white truncate max-w-[220px]">{user.department || 'निर्दिष्ट नहीं (Optional)'}</span>
                     </div>
 
                     <div className="flex items-center justify-between pb-2 border-b border-slate-200/60 dark:border-slate-700">
@@ -230,7 +235,20 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 pt-2">
+                  {onNavigate && (
+                    <button
+                      onClick={() => {
+                        onClose();
+                        onNavigate({ type: 'dashboard', tab: 'overview' });
+                      }}
+                      className="w-full py-2.5 rounded-xl bg-blue-900 hover:bg-blue-950 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                    >
+                      <LayoutDashboard className="w-4 h-4 text-amber-400" />
+                      <span>मेरा पूरा डैशबोर्ड खोलें (My Dashboard)</span>
+                    </button>
+                  )}
+
+                  <div className="flex items-center gap-2 pt-1">
                     <button
                       onClick={() => setIsEditing(true)}
                       className="flex-1 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
@@ -270,14 +288,17 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">पदनाम (Designation)</label>
-                    <input
-                      type="text"
-                      value={designation}
-                      onChange={e => setDesignation(e.target.value)}
+                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">कर्मचारी प्रकार / पद (वैकल्पिक)</label>
+                    <select
+                      value={employeeType}
+                      onChange={e => setEmployeeType(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
-                      required
-                    />
+                    >
+                      <option value="">-- निर्दिष्ट नहीं (Optional) --</option>
+                      {UP_EMPLOYEE_TYPES.map(t => (
+                        <option key={t} value={t}>{t}</option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>
@@ -294,12 +315,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   </div>
 
                   <div>
-                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">विभाग (Department)</label>
+                    <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">विभाग (वैकल्पिक)</label>
                     <select
                       value={department}
                       onChange={e => setDepartment(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white font-medium"
                     >
+                      <option value="">-- निर्दिष्ट नहीं (Optional) --</option>
                       {UP_DEPARTMENTS.map(d => (
                         <option key={d} value={d}>{d}</option>
                       ))}

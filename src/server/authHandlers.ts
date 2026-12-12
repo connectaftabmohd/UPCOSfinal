@@ -182,10 +182,16 @@ async function syncSupabaseUserRecord(sbUser: {
 
   if (existing) {
     const patch: Partial<StoredUserRecord> = {};
-    if (meta.name && meta.name !== existing.name) patch.name = String(meta.name);
+    if ((meta.full_name || meta.name) && (meta.full_name || meta.name) !== existing.name) {
+      patch.name = String(meta.full_name || meta.name);
+    }
     if (meta.district && meta.district !== existing.district) patch.district = String(meta.district);
-    if (meta.department && meta.department !== existing.department) patch.department = String(meta.department);
-    if (meta.designation && meta.designation !== existing.designation) patch.designation = String(meta.designation);
+    if (meta.department !== undefined && String(meta.department) !== existing.department) {
+      patch.department = String(meta.department);
+    }
+    if ((meta.employee_type || meta.designation) && (meta.employee_type || meta.designation) !== existing.designation) {
+      patch.designation = String(meta.employee_type || meta.designation);
+    }
     if (cleanMobile.length === 10 && !existing.mobile) patch.mobile = cleanMobile;
     if (cleanEmail && !existing.email) patch.email = cleanEmail;
     if (sbUser.emailConfirmed && !existing.isVerified) patch.isVerified = true;
@@ -199,12 +205,12 @@ async function syncSupabaseUserRecord(sbUser: {
 
   const newUser: StoredUserRecord = {
     id: sbId,
-    name: meta.name || (cleanEmail ? cleanEmail.split('@')[0] : 'कर्मचारी साथी'),
+    name: meta.full_name || meta.name || (cleanEmail ? cleanEmail.split('@')[0] : 'कर्मचारी साथी'),
     mobile: cleanMobile,
     email: cleanEmail,
     district: meta.district || 'लखनऊ (Lucknow)',
-    department: meta.department || 'चिकित्सा स्वास्थ्य एवं परिवार कल्याण (Health Dept)',
-    designation: meta.designation || 'आउटसोर्सिंग कर्मचारी',
+    department: meta.department !== undefined ? String(meta.department) : '',
+    designation: meta.employee_type || meta.designation || 'आउटसोर्सिंग कर्मचारी',
     avatar:
       meta.avatar ||
       'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
@@ -443,11 +449,8 @@ export async function handleAuthRegister(req: AuthRouteRequest): Promise<AuthRou
     passwordHash: hash,
     salt,
     district: typeof district === 'string' && district.trim() ? district.trim() : 'लखनऊ (Lucknow)',
-    department:
-      typeof department === 'string' && department.trim()
-        ? department.trim()
-        : 'चिकित्सा स्वास्थ्य एवं परिवार कल्याण (Health Dept)',
-    designation: typeof designation === 'string' && designation.trim() ? designation.trim() : 'डाटा एंट्री ऑपरेटर',
+    department: typeof department === 'string' ? department.trim() : '',
+    designation: typeof designation === 'string' && designation.trim() ? designation.trim() : 'आउटसोर्सिंग कर्मचारी',
     avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
     isVerified: Boolean(cleanSupabaseId && !requiresEmailConfirmation),
     role: 'user',
@@ -841,12 +844,13 @@ export async function handleAuthProfileUpdate(req: AuthRouteRequest): Promise<Au
     await syncSupabaseUserRecord(session.supabaseUser);
   }
 
-  const { name, district, department, designation, mobile, avatar, password } = req.body || {};
+  const { name, district, department, designation, employeeType, mobile, avatar, password } = req.body || {};
   const updates: Record<string, any> = {};
   if (typeof name === 'string' && name.trim().length >= 2) updates.name = name.trim();
   if (typeof district === 'string' && district.trim()) updates.district = district.trim();
-  if (typeof department === 'string' && department.trim()) updates.department = department.trim();
-  if (typeof designation === 'string' && designation.trim()) updates.designation = designation.trim();
+  if (typeof department === 'string') updates.department = department.trim();
+  if (typeof employeeType === 'string' && employeeType.trim()) updates.designation = employeeType.trim();
+  else if (typeof designation === 'string' && designation.trim()) updates.designation = designation.trim();
   if (typeof avatar === 'string' && avatar.trim()) updates.avatar = avatar.trim();
   if (typeof mobile === 'string') {
     const cleanMobile = mobile.replace(/\D/g, '').slice(-10);
@@ -867,10 +871,12 @@ export async function handleAuthProfileUpdate(req: AuthRouteRequest): Promise<Au
     await supabaseService.updateAuthUserById(session.userId, {
       password: typeof password === 'string' && password.trim().length >= 6 ? password.trim() : undefined,
       userMetadata: {
+        full_name: updated.name,
         name: updated.name,
         mobile: updated.mobile,
         district: updated.district,
         department: updated.department,
+        employee_type: updated.designation,
         designation: updated.designation,
         avatar: updated.avatar
       }

@@ -13,12 +13,15 @@ import {
   Phone,
   RefreshCw
 } from 'lucide-react';
-import { authService } from '../services/authService';
+import { authService, evaluatePasswordStrength } from '../services/authService';
+import { UserProfile } from '../types';
 
 interface ForgotPasswordProps {
   initialIdentifier?: string;
   recoveryMode?: boolean;
+  recoveryError?: string | null;
   onBackToLogin: (prefillId?: string) => void;
+  onCompleteSignIn?: (user?: UserProfile) => void;
 }
 
 const INDIAN_MOBILE_REGEX = /^[6-9]\d{9}$/;
@@ -27,23 +30,29 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
   initialIdentifier = '',
   recoveryMode = false,
-  onBackToLogin
+  recoveryError = null,
+  onBackToLogin,
+  onCompleteSignIn
 }) => {
   const [identifier, setIdentifier] = useState(initialIdentifier);
   const [step, setStep] = useState<'identify' | 'otp' | 'recovery' | 'email-sent' | 'done'>(
-    recoveryMode ? 'recovery' : 'identify'
+    recoveryError ? 'identify' : recoveryMode ? 'recovery' : 'identify'
   );
   const [otp, setOtp] = useState('');
+  const [emailRecoveryOtp, setEmailRecoveryOtp] = useState('');
+  const [showEmailOtpBox, setShowEmailOtpBox] = useState(false);
   const [otpChallenge, setOtpChallenge] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  const [errorMsg, setErrorMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState(recoveryError || '');
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [resendCountdown, setResendCountdown] = useState(0);
+
+  const strength = evaluatePasswordStrength(newPassword);
 
   useEffect(() => {
     if (initialIdentifier) {
@@ -52,14 +61,17 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
   }, [initialIdentifier]);
 
   useEffect(() => {
-    if (recoveryMode) {
+    if (recoveryError) {
+      setStep('identify');
+      setErrorMsg(recoveryError);
+    } else if (recoveryMode) {
       setStep('recovery');
       setErrorMsg('');
     }
-  }, [recoveryMode]);
+  }, [recoveryMode, recoveryError]);
 
   useEffect(() => {
-    if (step !== 'otp' || resendCountdown <= 0) return;
+    if ((step !== 'otp' && step !== 'email-sent') || resendCountdown <= 0) return;
     const timer = setInterval(() => {
       setResendCountdown((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
@@ -75,10 +87,11 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
     e.preventDefault();
     setErrorMsg('');
     setSuccessMsg('');
+    authService.clearPendingRecoveryState();
 
     const raw = identifier.trim();
     if (!raw) {
-      setErrorMsg('Please enter your registered mobile number or email address.');
+      setErrorMsg('Please enter your registered email address or mobile number.');
       return;
     }
 
@@ -111,7 +124,7 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
 
     const cleanEmail = raw.toLowerCase();
     if (!EMAIL_REGEX.test(cleanEmail)) {
-      setErrorMsg('Please enter a valid 10-digit mobile number or email address.');
+      setErrorMsg('Please enter a valid email address or 10-digit mobile number.');
       return;
     }
 
@@ -120,14 +133,71 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
       const res = await authService.requestPasswordResetEmail(cleanEmail);
       setLoading(false);
       if (res.success) {
-        setSuccessMsg(res.message || `Password reset link sent to ${cleanEmail}.`);
+        setSuccessMsg(
+          res.message ||
+            'If an account exists for this email address, a password reset link has been sent. Please check your inbox and spam folder.'
+        );
+        setEmailRecoveryOtp('');
+        setShowEmailOtpBox(false);
+        setResendCountdown(60);
         setStep('email-sent');
       } else {
-        setErrorMsg(res.message || 'Unable to send password reset email.');
+        setErrorMsg(res.message || 'Unable to send password reset request. Please try again.');
       }
     } catch {
       setLoading(false);
       setErrorMsg('Unable to reach password reset service. Please try again.');
+    }
+  };
+
+  const handleResendEmailReset = async () => {
+    if (resendCountdown > 0 || loading) return;
+    const cleanEmail = identifier.trim().toLowerCase();
+    if (!EMAIL_REGEX.test(cleanEmail)) return;
+    setErrorMsg('');
+    setLoading(true);
+    try {
+      const res = await authService.requestPasswordResetEmail(cleanEmail);
+      setLoading(false);
+      if (res.success) {
+        setSuccessMsg(
+          res.message ||
+            'If an account exists for this email address, a password reset link has been sent.'
+        );
+        setResendCountdown(60);
+      } else {
+        setErrorMsg(res.message || 'Unable to process resend request.');
+      }
+    } catch {
+      setLoading(false);
+      setErrorMsg('Unable to reach password reset service.');
+    }
+  };
+
+  const handleVerifyEmailRecoveryOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg('');
+    const cleanEmail = identifier.trim().toLowerCase();
+    const cleanOtp = emailRecoveryOtp.trim().replace(/\D/g, '');
+    if (cleanOtp.length < 6) {
+      setErrorMsg('Please enter the 6-digit reset code from your email.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await authService.verifyPasswordResetOtp(cleanEmail, cleanOtp);
+      setLoading(false);
+      if (!res.success) {
+        setErrorMsg(res.error || 'Invalid or expired reset code.');
+        return;
+      }
+      setNewPassword('');
+      setConfirmPassword('');
+      setStep('recovery');
+    } catch {
+      setLoading(false);
+      setErrorMsg('Unable to verify recovery code. Please try again.');
     }
   };
 
@@ -159,8 +229,8 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
       setErrorMsg('Please enter the 6-digit OTP sent to your mobile.');
       return;
     }
-    if (!newPassword.trim() || newPassword.trim().length < 6) {
-      setErrorMsg('New password must be at least 6 characters.');
+    if (!newPassword.trim() || !strength.valid) {
+      setErrorMsg('Password must be at least 6 characters with letters and numbers (or 8+ characters).');
       return;
     }
     if (newPassword.trim() !== confirmPassword.trim()) {
@@ -189,8 +259,11 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
         return;
       }
 
-      setSuccessMsg('Password updated successfully! You can now log in with your new password.');
+      setSuccessMsg('Password updated successfully! Redirecting to login...');
       setStep('done');
+      setTimeout(() => {
+        onBackToLogin(identifier.trim());
+      }, 1500);
     } catch {
       setLoading(false);
       setErrorMsg('Unable to reset password. Please try again.');
@@ -201,8 +274,8 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
     e.preventDefault();
     setErrorMsg('');
 
-    if (!newPassword.trim() || newPassword.trim().length < 6) {
-      setErrorMsg('New password must be at least 6 characters.');
+    if (!newPassword.trim() || !strength.valid) {
+      setErrorMsg('Password must be at least 6 characters with letters and numbers (or 8+ characters).');
       return;
     }
     if (newPassword.trim() !== confirmPassword.trim()) {
@@ -212,14 +285,23 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
 
     setLoading(true);
     try {
-      const res = await authService.completePasswordRecovery(newPassword.trim());
+      const res = await authService.completePasswordRecovery(newPassword.trim(), {
+        signOutAfterReset: true
+      });
       setLoading(false);
       if (!res.success) {
         setErrorMsg(res.error || 'Unable to update password.');
         return;
       }
-      setSuccessMsg('Password updated successfully! Your account is ready to use.');
+      setSuccessMsg('Your password has been updated successfully! Redirecting to login...');
       setStep('done');
+      setTimeout(() => {
+        if (onCompleteSignIn) {
+          onCompleteSignIn();
+        } else {
+          onBackToLogin(identifier.trim());
+        }
+      }, 1600);
     } catch {
       setLoading(false);
       setErrorMsg('Unable to update password. Please try again.');
@@ -230,10 +312,12 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
     <div className="space-y-5">
       <div>
         <h2 id="auth-modal-title" className="text-2xl font-bold text-slate-900 tracking-tight">
-          Forgot Password
+          {step === 'recovery' ? 'Set New Password' : 'Forgot Password'}
         </h2>
         <p className="text-sm text-slate-500 mt-1">
-          Enter your registered mobile number or email address to recover access.
+          {step === 'recovery'
+            ? 'Choose a strong new password for your UPCOS Portal account.'
+            : 'Enter your registered email address or mobile number to recover access.'}
         </p>
       </div>
 
@@ -490,6 +574,40 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
             </div>
           </div>
 
+          {newPassword.length > 0 && (
+            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-semibold text-slate-600">Password Strength:</span>
+                <span
+                  className={`font-bold ${
+                    ['text-slate-500', 'text-rose-600', 'text-amber-600', 'text-blue-700', 'text-emerald-700'][
+                      strength.score
+                    ]
+                  }`}
+                >
+                  {strength.label}
+                </span>
+              </div>
+              <div className="grid grid-cols-4 gap-1.5">
+                {[1, 2, 3, 4].map((level) => (
+                  <div
+                    key={level}
+                    className={`h-1.5 rounded-full transition-colors ${
+                      strength.score >= level
+                        ? ['bg-slate-200', 'bg-rose-500', 'bg-amber-500', 'bg-blue-500', 'bg-emerald-600'][
+                            strength.score
+                          ]
+                        : 'bg-slate-200'
+                    }`}
+                  />
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-500">
+                Use at least 6 characters with letters and numbers (8+ chars recommended).
+              </p>
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={loading}
@@ -510,23 +628,110 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
         </form>
       )}
 
-      {(step === 'email-sent' || step === 'done') && (
+      {step === 'email-sent' && (
+        <div className="space-y-4">
+          <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-center space-y-3">
+            <div className="w-11 h-11 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+              <Mail className="w-6 h-6" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="font-bold text-sm text-slate-900">
+                Check Your Email Inbox
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">{successMsg}</p>
+              <p className="text-[11px] text-slate-500">
+                If you do not see the email within a minute, check your spam folder and click the reset link to set a new password.
+              </p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2 pt-1">
+              <button
+                type="button"
+                disabled={resendCountdown > 0 || loading}
+                onClick={handleResendEmailReset}
+                className={`flex-1 min-h-[40px] py-2 px-3 rounded-xl border text-xs font-semibold transition inline-flex items-center justify-center gap-1.5 ${
+                  resendCountdown > 0 || loading
+                    ? 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                    : 'border-emerald-300 bg-white text-emerald-900 hover:bg-emerald-100 cursor-pointer'
+                }`}
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>{resendCountdown > 0 ? `Resend in ${resendCountdown}s` : 'Resend Reset Link'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onBackToLogin(identifier.trim())}
+                className="flex-1 min-h-[40px] py-2 px-3 rounded-xl bg-blue-900 hover:bg-blue-950 text-white text-xs font-semibold transition inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <span>Back to Login</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
+            <button
+              type="button"
+              onClick={() => {
+                setShowEmailOtpBox((prev) => !prev);
+                setErrorMsg('');
+              }}
+              className="w-full flex items-center justify-between text-xs font-semibold text-blue-900 cursor-pointer"
+            >
+              <span>Have a 6-digit reset code from your email?</span>
+              <span className="text-[11px] underline">{showEmailOtpBox ? 'Hide' : 'Enter Code'}</span>
+            </button>
+
+            {showEmailOtpBox && (
+              <form onSubmit={handleVerifyEmailRecoveryOtp} noValidate className="space-y-2.5 pt-1">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={8}
+                  value={emailRecoveryOtp}
+                  onChange={(e) => setEmailRecoveryOtp(e.target.value.replace(/\D/g, ''))}
+                  placeholder="Enter 6-digit recovery code"
+                  className="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold font-mono tracking-widest text-center text-slate-900 focus:border-blue-800 focus:ring-2 focus:ring-blue-900/15 outline-none transition"
+                />
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full min-h-[40px] py-2 px-4 rounded-xl bg-blue-900 hover:bg-blue-950 text-white text-xs font-semibold transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Verifying Code...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Verify Code &amp; Set Password</span>
+                    </>
+                  )}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+
+      {step === 'done' && (
         <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-center space-y-3">
           <div className="w-11 h-11 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
             <CheckCircle2 className="w-6 h-6" />
           </div>
           <div className="space-y-1">
             <h3 className="font-bold text-sm text-slate-900">
-              {step === 'email-sent' ? 'Password Reset Link Sent' : 'Password Reset Complete'}
+              Password Reset Complete
             </h3>
             <p className="text-xs text-slate-600 leading-relaxed">{successMsg}</p>
           </div>
           <button
             type="button"
-            onClick={() => onBackToLogin(identifier.trim())}
+            onClick={() => (onCompleteSignIn ? onCompleteSignIn() : onBackToLogin(identifier.trim()))}
             className="w-full min-h-[42px] py-2.5 px-4 rounded-xl bg-blue-900 hover:bg-blue-950 text-white text-xs font-semibold transition inline-flex items-center justify-center gap-2 cursor-pointer"
           >
-            <span>Back to Login</span>
+            <span>Proceed to Login</span>
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
