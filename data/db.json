@@ -2926,8 +2926,8 @@
   "users": [],
   "adminCredential": {
     "email": "aftab.mohd9@gmail.com",
-    "hash": "35be073618887b7cdae667621f7b600254822d3223c647541bd9ac094fed1ec02f32b987c97bceed58608ddc850cc2713f138969f26ec49586ad87c89315c49c",
-    "salt": "2007d20397187af3b61c3afed70555f6",
-    "updatedAt": "2026-12-07T18:27:46.017+00:00"
+    "hash": "ddf3ccd7869f5aa49690f3f0264c206f6a0cc1db80e5aa88b0e90b5c766bf9eb5880e86438035ee3f1758bdbbfb8adcd358026251d11985c3dc6fa458ae866cf",
+    "salt": "d7e79ad33715cdbdac9b618cedcd63c2",
+    "updatedAt": "2026-12-12T06:38:01.868Z"
   }
 }

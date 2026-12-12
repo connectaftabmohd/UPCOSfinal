@@ -12,7 +12,6 @@ import {
   Mail,
   MessageSquare,
   Phone,
-  ShieldCheck,
   UserPlus
 } from 'lucide-react';
 import { authService } from '../services/authService';
@@ -118,10 +117,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   }, [otpStep, resendCountdown]);
 
   const normalizedId = normalizeIdentifier(loginId);
-  const isAdminSelected =
-    normalizedId.toLowerCase() === 'aftab.mohd9@gmail.com' ||
-    normalizedId.toLowerCase() === 'admin' ||
-    normalizedId.replace(/\D/g, '').slice(-10) === '9876500000';
+  const isAdminSelected = normalizedId.toLowerCase() === 'admin';
 
   const handlePasswordLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -369,16 +365,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
       {loginMode === 'password' ? (
         <form onSubmit={handlePasswordLogin} noValidate className="space-y-4">
-          {isAdminSelected && (
-            <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-950 flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-blue-800 shrink-0" />
-              <span>
-                {needsAdminSetup
-                  ? 'First-time Portal Admin setup — create a secure admin password (min 6 characters).'
-                  : 'Portal Administrator account detected — enter your admin password.'}
-              </span>
-            </div>
-          )}
 
           {/* 1. Mobile Number / Email Address */}
           <div>
