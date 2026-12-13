@@ -2,13 +2,13 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://upcos.netlify.app/</loc>
-    <lastmod>2026-12-12</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/news</loc>
-    <lastmod>2026-12-12</lastmod>
+    <lastmod>2026-12-13</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.95</priority>
   </url>
@@ -101,6 +101,12 @@
     <lastmod>2026-12-12</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.60</priority>
+  </url>
+  <url>
+    <loc>https://upcos.netlify.app/news/cm-kamal-yojana-2026-online-registration</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.95</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/news/up-mahila-kalyan-hardoi-case-worker-gender-specialist-vacancy-2026</loc>

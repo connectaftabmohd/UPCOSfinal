@@ -57,12 +57,21 @@ export async function handleContentBootstrap(): Promise<AuthRouteResponse> {
 
   let source: 'supabase' | 'local' = 'local';
 
-  // Auto-seed Supabase tables if they exist (non-null) and are empty
+  // Auto-seed or merge newer local posts into Supabase tables when missing
   let finalNews = localNews;
   if (sbNews !== null) {
     source = 'supabase';
     if (sbNews.length > 0) {
-      finalNews = sbNews;
+      const sbIds = new Set(sbNews.map((item) => item.id));
+      const missingLocal = localNews.filter((item) => !sbIds.has(item.id));
+      if (missingLocal.length > 0) {
+        finalNews = [...missingLocal, ...sbNews];
+        if (supabaseService.hasServiceRoleKey()) {
+          void supabaseService.syncNews(finalNews);
+        }
+      } else {
+        finalNews = sbNews;
+      }
     } else if (localNews.length > 0) {
       await supabaseService.syncNews(localNews);
     }
@@ -101,7 +110,9 @@ export async function handleContentBootstrap(): Promise<AuthRouteResponse> {
   let finalTicker = localTicker;
   if (sbTicker !== null && sbTicker.length > 0) {
     source = 'supabase';
-    finalTicker = sbTicker;
+    const sbTickerSet = new Set(sbTicker);
+    const missingTicker = localTicker.filter((t) => !sbTickerSet.has(t));
+    finalTicker = missingTicker.length > 0 ? [...missingTicker, ...sbTicker] : sbTicker;
   } else if (source === 'supabase' && localTicker.length > 0) {
     await supabaseService.syncTickerItems(localTicker);
   }
@@ -120,13 +131,17 @@ export async function handleContentBootstrap(): Promise<AuthRouteResponse> {
 }
 
 export async function handleGetNews(): Promise<AuthRouteResponse> {
+  const localNews = dbService.getNews();
   if (supabaseService.isConfigured()) {
     const remote = await supabaseService.getNews();
     if (remote && remote.length > 0) {
-      return { status: 200, body: remote as unknown as Record<string, any> };
+      const remoteIds = new Set(remote.map((item) => item.id));
+      const missingLocal = localNews.filter((item) => !remoteIds.has(item.id));
+      const merged = missingLocal.length > 0 ? [...missingLocal, ...remote] : remote;
+      return { status: 200, body: merged as unknown as Record<string, any> };
     }
   }
-  return { status: 200, body: dbService.getNews() as unknown as Record<string, any> };
+  return { status: 200, body: localNews as unknown as Record<string, any> };
 }
 
 export async function handleGetOrders(): Promise<AuthRouteResponse> {

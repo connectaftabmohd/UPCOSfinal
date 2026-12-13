@@ -421,11 +421,14 @@ export const contentStore = {
       const res = await fetch('/api/content/bootstrap');
       if (!res.ok) return false;
       const data = await res.json();
-      if (!data || data.source !== 'supabase') return false;
+      if (!data) return false;
 
       let updated = false;
       if (Array.isArray(data.news) && data.news.length > 0) {
-        saveStoredNews(data.news);
+        const remoteIds = new Set(data.news.map((item: NewsItem) => item.id));
+        const missingBundled = NEWS_DATA.filter((item) => !remoteIds.has(item.id));
+        const mergedNews = missingBundled.length > 0 ? [...missingBundled, ...data.news] : data.news;
+        saveStoredNews(mergedNews);
         updated = true;
       }
       if (Array.isArray(data.orders) && data.orders.length > 0) {
@@ -441,7 +444,10 @@ export const contentStore = {
         updated = true;
       }
       if (Array.isArray(data.ticker) && data.ticker.length > 0) {
-        saveStoredTicker(data.ticker);
+        const remoteTickerSet = new Set(data.ticker);
+        const missingTicker = BREAKING_NEWS_ITEMS.filter((t) => !remoteTickerSet.has(t));
+        const mergedTicker = missingTicker.length > 0 ? [...missingTicker, ...data.ticker] : data.ticker;
+        saveStoredTicker(mergedTicker);
         updated = true;
       }
       return updated;
