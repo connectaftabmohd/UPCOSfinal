@@ -49,6 +49,7 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
 
   const [errorMsg, setErrorMsg] = useState(recoveryError || '');
   const [successMsg, setSuccessMsg] = useState('');
+  const [resetChannel, setResetChannel] = useState<'gmail' | 'supabase' | null>(null);
   const [loading, setLoading] = useState(false);
   const [resendCountdown, setResendCountdown] = useState(0);
 
@@ -133,6 +134,7 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
       const res = await authService.requestPasswordResetEmail(cleanEmail);
       setLoading(false);
       if (res.success) {
+        setResetChannel(res.channel || null);
         setSuccessMsg(
           res.message ||
             'If an account exists for this email address, a password reset link has been sent. Please check your inbox and spam folder.'
@@ -160,6 +162,7 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
       const res = await authService.requestPasswordResetEmail(cleanEmail);
       setLoading(false);
       if (res.success) {
+        setResetChannel(res.channel || null);
         setSuccessMsg(
           res.message ||
             'If an account exists for this email address, a password reset link has been sent.'
@@ -336,7 +339,7 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-start gap-2.5">
             <KeyRound className="w-4 h-4 text-blue-800 shrink-0 mt-0.5" />
             <span className="leading-relaxed">
-              Enter your email to receive a password reset link, or your 10-digit mobile number for SMS OTP verification.
+              Enter your email (including Gmail) to receive a password reset link and 6-digit code, or your 10-digit mobile number for SMS OTP verification.
             </span>
           </div>
 
@@ -636,11 +639,11 @@ export const ForgotPassword: React.FC<ForgotPasswordProps> = ({
             </div>
             <div className="space-y-1">
               <h3 className="font-bold text-sm text-slate-900">
-                Check Your Email Inbox
+                {resetChannel === 'gmail' ? 'Check Your Google Mail / Email Inbox' : 'Check Your Email Inbox'}
               </h3>
               <p className="text-xs text-slate-600 leading-relaxed">{successMsg}</p>
               <p className="text-[11px] text-slate-500">
-                If you do not see the email within a minute, check your spam folder and click the reset link to set a new password.
+                If you do not see the email within a minute, check your spam folder and click the reset link or enter the 6-digit code below.
               </p>
             </div>
             <div className="flex flex-col sm:flex-row gap-2 pt-1">

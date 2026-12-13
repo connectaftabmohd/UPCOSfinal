@@ -14,6 +14,10 @@ import {
   handleAuthVerify,
   handleEmailOtpRequest,
   handleEmailOtpVerify,
+  handleGmailResetConfirm,
+  handleGmailResetRequest,
+  handleGmailResetVerifyLink,
+  handleGmailResetVerifyOtp,
   handleLogout,
   handleRequestOtp,
   handleSupabaseSessionSync,
@@ -22,6 +26,8 @@ import {
 } from '../../src/server/authHandlers';
 import {
   handleAdminContentSync,
+  handleAdminDeleteSubscriber,
+  handleAdminGetSubscribers,
   handleAdminSupabaseSeed,
   handleAdminSupabaseStatus,
   handleContentBootstrap,
@@ -29,6 +35,7 @@ import {
   handleGetCommunity,
   handleGetNews,
   handleGetOrders,
+  handleNewsletterSubscribe,
   handleReportCommunityPost
 } from '../../src/server/contentHandlers';
 import { dbService } from '../../src/server/dbService';
@@ -156,6 +163,18 @@ export const handler = async (event: any) => {
     if (path === '/auth/reset-password' && method === 'POST') {
       return formatAuthResponse(baseHeaders, await handleAuthResetPassword(authReq));
     }
+    if (path === '/auth/gmail-reset/request' && method === 'POST') {
+      return formatAuthResponse(baseHeaders, await handleGmailResetRequest(authReq));
+    }
+    if (path === '/auth/gmail-reset/verify-otp' && method === 'POST') {
+      return formatAuthResponse(baseHeaders, await handleGmailResetVerifyOtp(authReq));
+    }
+    if (path === '/auth/gmail-reset/verify-link' && method === 'POST') {
+      return formatAuthResponse(baseHeaders, handleGmailResetVerifyLink(authReq));
+    }
+    if (path === '/auth/gmail-reset/confirm' && method === 'POST') {
+      return formatAuthResponse(baseHeaders, await handleGmailResetConfirm(authReq));
+    }
     if (path === '/auth/profile' && method === 'POST') {
       return formatAuthResponse(baseHeaders, await handleAuthProfileUpdate(authReq));
     }
@@ -171,7 +190,10 @@ export const handler = async (event: any) => {
       return formatAuthResponse(baseHeaders, handleVerifyOtp(authReq));
     }
 
-    // 4. Contact Form Submission
+    // 4. Newsletter Subscription & Contact Form Submission
+    if (path === '/newsletter/subscribe' && method === 'POST') {
+      return formatAuthResponse(baseHeaders, await handleNewsletterSubscribe(authReq));
+    }
     if (path === '/contact' && method === 'POST') {
       const { name, email, phone, subject, message, honeypot } = body;
       if (honeypot) {
@@ -224,7 +246,15 @@ export const handler = async (event: any) => {
       return formatAuthResponse(baseHeaders, await handleReportCommunityPost(authReq));
     }
 
-    // 6. Admin Supabase Database Setup & Content Sync
+    // 6. Admin Subscribers, Supabase Database Setup & Content Sync
+    if (path === '/admin/subscribers' && method === 'GET') {
+      return formatAuthResponse(baseHeaders, await handleAdminGetSubscribers(authReq));
+    }
+
+    if (path === '/admin/subscribers/delete' && method === 'POST') {
+      return formatAuthResponse(baseHeaders, await handleAdminDeleteSubscriber(authReq));
+    }
+
     if (path === '/admin/supabase-status' && method === 'GET') {
       return formatAuthResponse(baseHeaders, await handleAdminSupabaseStatus(authReq));
     }

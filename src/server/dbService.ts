@@ -79,10 +79,22 @@ const TMP_DB_FILE = path.resolve('/tmp', 'upcos-db.json');
 
 let cachedDb: DatabaseSchema | null = null;
 
+function getDbCandidates(): string[] {
+  const candidates = [TMP_DB_FILE, DB_FILE];
+  if (typeof __dirname !== 'undefined') {
+    candidates.push(
+      path.resolve(__dirname, '../../data/db.json'),
+      path.resolve(__dirname, '../data/db.json'),
+      path.resolve(__dirname, 'data/db.json')
+    );
+  }
+  return Array.from(new Set(candidates));
+}
+
 function ensureInitialDatabase(): DatabaseSchema {
   if (cachedDb) return cachedDb;
 
-  for (const candidate of [TMP_DB_FILE, DB_FILE]) {
+  for (const candidate of getDbCandidates()) {
     try {
       if (fs.existsSync(candidate)) {
         const raw = fs.readFileSync(candidate, 'utf-8');
@@ -311,6 +323,67 @@ export const dbService = {
     return db.contacts;
   },
 
+  getSubscribers(): Array<{ id: string; email: string; createdAt: string }> {
+    const db = ensureInitialDatabase();
+    const seen = new Set<string>();
+    const list: Array<{ id: string; email: string; createdAt: string }> = [];
+    for (const c of db.contacts) {
+      const isNewsletter =
+        c.subject === 'Weekly Newsletter Subscription' ||
+        c.name === 'Newsletter Subscriber';
+      const cleanEmail = (c.email || '').trim().toLowerCase();
+      if (!isNewsletter || !cleanEmail || seen.has(cleanEmail)) continue;
+      seen.add(cleanEmail);
+      list.push({
+        id: c.id,
+        email: cleanEmail,
+        createdAt: c.createdAt
+      });
+    }
+    return list;
+  },
+
+  saveSubscriber(email: string): { record: ContactMessage; alreadyExists: boolean } {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const db = ensureInitialDatabase();
+    const existing = db.contacts.find(
+      (c) =>
+        (c.subject === 'Weekly Newsletter Subscription' || c.name === 'Newsletter Subscriber') &&
+        (c.email || '').trim().toLowerCase() === cleanEmail
+    );
+    if (existing) {
+      return { record: existing, alreadyExists: true };
+    }
+    const record = this.saveContact({
+      name: 'Newsletter Subscriber',
+      email: cleanEmail,
+      subject: 'Weekly Newsletter Subscription',
+      message: `Newsletter signup request from ${cleanEmail}`
+    });
+    return { record, alreadyExists: false };
+  },
+
+  deleteSubscriber(idOrEmail: string): boolean {
+    const target = (idOrEmail || '').trim().toLowerCase();
+    if (!target) return false;
+    const db = ensureInitialDatabase();
+    const before = db.contacts.length;
+    db.contacts = db.contacts.filter((c) => {
+      const isNewsletter =
+        c.subject === 'Weekly Newsletter Subscription' ||
+        c.name === 'Newsletter Subscriber';
+      if (!isNewsletter) return true;
+      const matchesId = c.id.toLowerCase() === target;
+      const matchesEmail = (c.email || '').trim().toLowerCase() === target;
+      return !(matchesId || matchesEmail);
+    });
+    if (db.contacts.length < before) {
+      persistDb();
+      return true;
+    }
+    return false;
+  },
+
   getAdminCredential(): AdminCredentialRecord | undefined {
     const db = ensureInitialDatabase();
     return db.adminCredential;
@@ -391,6 +464,17 @@ export const dbService = {
     const idx = db.users.findIndex(u => (u.mobile || '').replace(/\D/g, '').slice(-10) === cleanMobile);
     if (idx < 0) return undefined;
     db.users[idx] = { ...db.users[idx], passwordHash, salt };
+    persistDb();
+    return db.users[idx];
+  },
+
+  updateUserPasswordByEmail(email: string, passwordHash: string, salt: string): StoredUserRecord | undefined {
+    const db = ensureInitialDatabase();
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail) return undefined;
+    const idx = db.users.findIndex(u => (u.email || '').trim().toLowerCase() === cleanEmail);
+    if (idx < 0) return undefined;
+    db.users[idx] = { ...db.users[idx], passwordHash, salt, isVerified: true };
     persistDb();
     return db.users[idx];
   },

@@ -10,22 +10,25 @@ import {
   buildSessionCookieHeader,
   checkRateLimit,
   clearSessionCookieHeader,
+  consumeGmailResetToken,
+  createGmailResetBundle,
   createSessionToken,
   extractSessionToken,
   hashPassword,
+  inspectGmailResetToken,
   invalidateSessionToken,
   isAdminIdentifier,
-  isAdminSetupRequiredAsync,
   isOtpGatewayConfigured,
   isRequestOriginAllowed,
   requestSecureOtp,
-  setupInitialAdminPasswordAsync,
   validateSessionToken,
   validateVerificationToken,
   verifyAdminCredentialsAsync,
+  verifyGmailResetOtpChallenge,
   verifyPassword,
   verifySecureOtp
 } from './securityService';
+import { isGmailSmtpConfigured, sendPasswordResetViaGmail } from './mailService';
 
 export interface AuthRouteRequest {
   body: Record<string, any>;
@@ -110,8 +113,9 @@ export async function handleAdminStatus(): Promise<AuthRouteResponse> {
   return {
     status: 200,
     body: {
-      needsSetup: await isAdminSetupRequiredAsync(),
+      needsSetup: false,
       otpConfigured: isOtpGatewayConfigured(),
+      gmailResetConfigured: isGmailSmtpConfigured(),
       supabaseAuthConfigured: supabaseService.isConfigured(),
       supabaseConfig: supabaseService.getPublicClientConfig()
     }
@@ -262,23 +266,12 @@ export async function handleSupabaseSessionSync(req: AuthRouteRequest): Promise<
   };
 }
 
-export async function handleAdminSetup(req: AuthRouteRequest): Promise<AuthRouteResponse> {
-  if (!isRequestOriginAllowed(req.headers)) {
-    return { status: 403, body: { success: false, error: 'Forbidden origin' } };
-  }
-  const { loginId, passkey } = req.body || {};
-  const result = await setupInitialAdminPasswordAsync(loginId || 'admin', passkey || '');
-  if (!result.success) {
-    return { status: 400, body: { success: false, error: result.error } };
-  }
-  const token = createSessionToken('admin-aftab', 'admin');
+export async function handleAdminSetup(_req: AuthRouteRequest): Promise<AuthRouteResponse> {
   return {
-    status: 200,
-    cookie: buildSessionCookieHeader(token, req.isHttps),
+    status: 403,
     body: {
-      success: true,
-      token,
-      user: ADMIN_PUBLIC_PROFILE
+      success: false,
+      error: 'प्रशासक पासवर्ड सेट या रीसेट करने की अनुमति नहीं है। कृपया केवल प्रशासक पासवर्ड से लॉगिन करें।'
     }
   };
 }
@@ -291,10 +284,9 @@ export async function handleAdminLogin(req: AuthRouteRequest): Promise<AuthRoute
   const verifyRes = await verifyAdminCredentialsAsync(loginId || '', passkey || '');
   if (!verifyRes.success) {
     return {
-      status: verifyRes.needsSetup ? 409 : 401,
+      status: 401,
       body: {
         success: false,
-        needsSetup: Boolean(verifyRes.needsSetup),
         error: verifyRes.error
       }
     };
@@ -823,6 +815,290 @@ export async function handleAuthResetPassword(req: AuthRouteRequest): Promise<Au
     body: {
       success: true,
       message: 'पासवर्ड सफलतापूर्वक अपडेट कर दिया गया है।'
+    }
+  };
+}
+
+const gmailResetCooldowns = new Map<string, number>();
+
+function resolveSafeResetOrigin(req: AuthRouteRequest): string {
+  const canonicalFallback = (process.env.VITE_SITE_URL || 'https://upcos.netlify.app')
+    .trim()
+    .replace(/\/+$/, '');
+  const host = ((req.headers['x-forwarded-host'] || req.headers['host'] || req.headers['Host'] || '') as string)
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  const candidates = [
+    typeof req.body?.redirectOrigin === 'string' ? req.body.redirectOrigin.trim() : '',
+    typeof req.headers['origin'] === 'string' ? req.headers['origin'].trim() : '',
+    typeof req.headers['Origin'] === 'string' ? req.headers['Origin'].trim() : '',
+    host ? `${req.isHttps ? 'https' : 'http'}://${host}` : ''
+  ].filter(Boolean);
+
+  for (const raw of candidates) {
+    try {
+      const parsed = new URL(raw);
+      const isHttps = parsed.protocol === 'https:';
+      const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+      const matchesHost = Boolean(host && parsed.host.toLowerCase() === host);
+      if (isHttps && !isLocal && (!host || matchesHost || parsed.hostname === 'upcos.netlify.app')) {
+        return parsed.origin;
+      }
+    } catch {
+      // Ignore malformed origin candidate
+    }
+  }
+
+  return canonicalFallback;
+}
+
+export async function handleGmailResetRequest(req: AuthRouteRequest): Promise<AuthRouteResponse> {
+  if (!isRequestOriginAllowed(req.headers)) {
+    return { status: 403, body: { success: false, error: 'Forbidden origin' } };
+  }
+
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    return {
+      status: 400,
+      body: { success: false, error: 'कृपया एक मान्य ईमेल पता दर्ज करें।' }
+    };
+  }
+
+  if (!isGmailSmtpConfigured()) {
+    return {
+      status: 200,
+      body: {
+        success: false,
+        gmailNotConfigured: true,
+        message: 'Google Mail SMTP is not configured on the server.'
+      }
+    };
+  }
+
+  const neutralConfirmation =
+    'यदि यह ईमेल पता हमारे सिस्टम में पंजीकृत है, तो Google Mail (Gmail) द्वारा पासवर्ड रीसेट लिंक व 6-अंकीय कोड भेज दिया गया है। कृपया अपना इनबॉक्स व स्पैम फ़ोल्डर जांचें।';
+
+  if (isAdminIdentifier(email)) {
+    return {
+      status: 200,
+      body: {
+        success: true,
+        channel: 'gmail',
+        message: neutralConfirmation
+      }
+    };
+  }
+
+  const now = Date.now();
+  const lastSentAt = gmailResetCooldowns.get(email) || 0;
+  if (now - lastSentAt < 60 * 1000) {
+    const waitSec = Math.ceil((60 * 1000 - (now - lastSentAt)) / 1000);
+    return {
+      status: 429,
+      body: {
+        success: false,
+        error: `कृपया नया रीसेट ईमेल मांगने से पहले ${waitSec} सेकंड प्रतीक्षा करें।`
+      }
+    };
+  }
+
+  if (!checkRateLimit(`gmail_reset_req:${email}`, 5, 60 * 60 * 1000)) {
+    return {
+      status: 429,
+      body: {
+        success: false,
+        error: 'पासवर्ड रीसेट अनुरोध सीमा समाप्त हो चुकी है। कृपया कुछ समय बाद पुनः प्रयास करें।'
+      }
+    };
+  }
+
+  const existingUser = await findUserAnyStore(email);
+  const existingAuthUser =
+    !existingUser && supabaseService.hasServiceRoleKey()
+      ? await supabaseService.findAuthUserByEmail(email)
+      : null;
+
+  const bundle = createGmailResetBundle(email);
+  const shouldSend = Boolean(existingUser || existingAuthUser);
+
+  if (shouldSend) {
+    const resetOrigin = resolveSafeResetOrigin(req);
+    const resetUrl = `${resetOrigin}/reset-password?gmail_token=${encodeURIComponent(bundle.linkToken)}`;
+    const sent = await sendPasswordResetViaGmail({
+      toEmail: email,
+      resetUrl,
+      otpCode: bundle.rawOtp
+    });
+
+    if (!sent.success) {
+      return {
+        status: 500,
+        body: {
+          success: false,
+          error: 'Google Mail से रीसेट ईमेल भेजने में तकनीकी त्रुटि आई। कृपया थोड़ी देर बाद पुनः प्रयास करें।'
+        }
+      };
+    }
+  }
+
+  gmailResetCooldowns.set(email, now);
+
+  return {
+    status: 200,
+    body: {
+      success: true,
+      channel: 'gmail',
+      resetChallenge: bundle.otpChallenge,
+      message: neutralConfirmation
+    }
+  };
+}
+
+export async function handleGmailResetVerifyOtp(req: AuthRouteRequest): Promise<AuthRouteResponse> {
+  if (!isRequestOriginAllowed(req.headers)) {
+    return { status: 403, body: { success: false, error: 'Forbidden origin' } };
+  }
+
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const otp = typeof req.body?.otp === 'string' ? req.body.otp.trim().replace(/\D/g, '') : '';
+  const resetChallenge =
+    typeof req.body?.resetChallenge === 'string' ? req.body.resetChallenge.trim() : '';
+
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    return { status: 400, body: { success: false, error: 'कृपया मान्य ईमेल पता दर्ज करें।' } };
+  }
+  if (!resetChallenge) {
+    return {
+      status: 400,
+      body: { success: false, error: 'रीसेट सत्र उपलब्ध नहीं है। कृपया पुनः रीसेट ईमेल मंगाएं।' }
+    };
+  }
+
+  const verified = verifyGmailResetOtpChallenge(email, otp, resetChallenge);
+  if (!verified.success || !verified.resetToken) {
+    return {
+      status: 400,
+      body: { success: false, error: verified.error || 'अमान्य अथवा समाप्त हो चुका रीसेट कोड।' }
+    };
+  }
+
+  return {
+    status: 200,
+    body: {
+      success: true,
+      email,
+      resetToken: verified.resetToken
+    }
+  };
+}
+
+export function handleGmailResetVerifyLink(req: AuthRouteRequest): AuthRouteResponse {
+  if (!isRequestOriginAllowed(req.headers)) {
+    return { status: 403, body: { valid: false, error: 'Forbidden origin' } };
+  }
+
+  const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+  if (!token) {
+    return { status: 400, body: { valid: false, error: 'रीसेट टोकन अनुपलब्ध है।' } };
+  }
+
+  const inspection = inspectGmailResetToken(token);
+  if (!inspection.valid || !inspection.email) {
+    return {
+      status: 400,
+      body: {
+        valid: false,
+        error: inspection.error || 'यह पासवर्ड रीसेट लिंक अमान्य अथवा समाप्त हो चुका है।'
+      }
+    };
+  }
+
+  return {
+    status: 200,
+    body: {
+      valid: true,
+      email: inspection.email
+    }
+  };
+}
+
+export async function handleGmailResetConfirm(req: AuthRouteRequest): Promise<AuthRouteResponse> {
+  if (!isRequestOriginAllowed(req.headers)) {
+    return { status: 403, body: { success: false, error: 'Forbidden origin' } };
+  }
+
+  const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
+  const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword.trim() : '';
+
+  const hasMinSix = newPassword.length >= 6;
+  const hasLetterAndNumber = /[a-zA-Z]/.test(newPassword) && /\d/.test(newPassword);
+  const strongPassword = hasMinSix && (hasLetterAndNumber || newPassword.length >= 8);
+  if (!strongPassword) {
+    return {
+      status: 400,
+      body: {
+        success: false,
+        error: 'नया पासवर्ड कम से कम 6 अक्षरों का होना चाहिए और इसमें अक्षर व अंक (या कम से कम 8 अक्षर) शामिल होने चाहिए।'
+      }
+    };
+  }
+
+  const inspected = inspectGmailResetToken(token);
+  if (!inspected.valid || !inspected.email) {
+    return {
+      status: 401,
+      body: {
+        success: false,
+        error: inspected.error || 'पासवर्ड रीसेट टोकन अमान्य अथवा समाप्त हो चुका है।'
+      }
+    };
+  }
+
+  const cleanEmail = inspected.email;
+  if (isAdminIdentifier(cleanEmail)) {
+    return {
+      status: 403,
+      body: { success: false, error: 'प्रशासक पासवर्ड यहाँ से परिवर्तित नहीं किया जा सकता।' }
+    };
+  }
+
+  const consumed = consumeGmailResetToken(token);
+  if (!consumed.valid) {
+    return {
+      status: 401,
+      body: {
+        success: false,
+        error: consumed.error || 'पासवर्ड रीसेट टोकन अमान्य अथवा पहले ही उपयोग किया जा चुका है।'
+      }
+    };
+  }
+
+  const { hash, salt } = hashPassword(newPassword);
+  const localUpdated = dbService.updateUserPasswordByEmail(cleanEmail, hash, salt);
+  const remoteUpdated = supabaseService.isConfigured()
+    ? await supabaseService.updateUserPasswordByEmail(cleanEmail, hash, salt)
+    : null;
+  const authUpdated = supabaseService.hasServiceRoleKey()
+    ? await supabaseService.updateAuthUserPasswordByEmail(cleanEmail, newPassword)
+    : false;
+
+  if (!localUpdated && !remoteUpdated && !authUpdated) {
+    return {
+      status: 404,
+      body: {
+        success: false,
+        error: 'इस ईमेल पते से कोई पंजीकृत खाता नहीं मिला।'
+      }
+    };
+  }
+
+  return {
+    status: 200,
+    body: {
+      success: true,
+      message: 'आपका पासवर्ड सफलतापूर्वक अपडेट कर दिया गया है।'
     }
   };
 }

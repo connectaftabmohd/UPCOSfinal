@@ -49,14 +49,11 @@ export const Newsletter: React.FC<NewsletterProps> = ({ className = '' }) => {
     setErrorMessage('');
 
     try {
-      await fetch('/api/contact', {
+      await fetch('/api/newsletter/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: 'Newsletter Subscriber',
-          email: cleanEmail,
-          subject: 'Weekly Newsletter Subscription',
-          message: `Newsletter signup request from ${cleanEmail}`
+          email: cleanEmail
         })
       }).catch(() => {});
 

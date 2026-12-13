@@ -1,5 +1,5 @@
 import { createClient, SupabaseClient, User as SupabaseUser } from '@supabase/supabase-js';
-import { AdminUserRecord, UserProfile } from '../types';
+import { AdminSubscriberRecord, AdminUserRecord, UserProfile } from '../types';
 import {
   STORAGE_KEY_USER,
   getInMemoryAuthToken,
@@ -212,16 +212,36 @@ let supabaseConfigCache: { url: string; anonKey: string } | null = null;
 let authStateListenerBound = false;
 let pendingPasswordRecovery = false;
 let pendingRecoveryError: string | null = null;
+let pendingGmailResetToken: string | null = null;
+let pendingGmailResetChallenge: string | null = null;
+let pendingGmailResetEmail: string | null = null;
 let recoveryUrlChecked = false;
+let recoveryUrlCheckPromise: Promise<void> | null = null;
 let initialUrlWasRecovery = false;
+
+function getAuthRedirectOrigin(): string {
+  const viteEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
+  const configuredSiteUrl = (viteEnv?.VITE_SITE_URL || 'https://upcos.netlify.app')
+    .trim()
+    .replace(/\/+$/, '');
+  if (typeof window === 'undefined') return configuredSiteUrl;
+
+  const { protocol, hostname, origin } = window.location;
+  if (protocol === 'https:' && hostname !== 'localhost' && hostname !== '127.0.0.1') {
+    return origin.replace(/\/+$/, '');
+  }
+  return configuredSiteUrl;
+}
 
 function detectInitialRecoveryContext(): {
   isRecovery: boolean;
+  hasRecoveryToken: boolean;
   tokenHash: string | null;
+  gmailToken: string | null;
   errorMsg: string | null;
 } {
   if (typeof window === 'undefined') {
-    return { isRecovery: false, tokenHash: null, errorMsg: null };
+    return { isRecovery: false, hasRecoveryToken: false, tokenHash: null, gmailToken: null, errorMsg: null };
   }
   const searchParams = new URLSearchParams(window.location.search);
   const hashRaw = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : window.location.hash;
@@ -229,6 +249,9 @@ function detectInitialRecoveryContext(): {
 
   const type = searchParams.get('type') || hashParams.get('type');
   const tokenHash = searchParams.get('token_hash');
+  const gmailToken = searchParams.get('gmail_token');
+  const codeParam = searchParams.get('code');
+  const accessToken = hashParams.get('access_token');
   const errDesc = searchParams.get('error_description') || hashParams.get('error_description');
   const errCode = searchParams.get('error_code') || hashParams.get('error_code');
   const err = searchParams.get('error') || hashParams.get('error');
@@ -246,9 +269,18 @@ function detectInitialRecoveryContext(): {
     }
   }
 
+  const hasRecoveryToken = Boolean(
+    type === 'recovery' ||
+      tokenHash ||
+      gmailToken ||
+      (isResetPath && (accessToken || codeParam))
+  );
+
   return {
-    isRecovery: Boolean(type === 'recovery' || tokenHash || isResetPath || errorMsg),
+    isRecovery: Boolean(hasRecoveryToken || isResetPath || errorMsg),
+    hasRecoveryToken,
     tokenHash: type === 'recovery' && tokenHash ? tokenHash : null,
+    gmailToken: gmailToken || null,
     errorMsg
   };
 }
@@ -382,7 +414,7 @@ function initSupabaseClientFromConfig(config: { url: string; anonKey: string } |
   if (supabaseClient) return supabaseClient;
 
   const initialRecovery = detectInitialRecoveryContext();
-  if (initialRecovery.isRecovery) {
+  if (initialRecovery.hasRecoveryToken && !initialRecovery.errorMsg) {
     initialUrlWasRecovery = true;
   }
 
@@ -431,40 +463,80 @@ function initSupabaseClientFromConfig(config: { url: string; anonKey: string } |
   return supabaseClient;
 }
 
-async function processPendingRecoveryUrl(client: SupabaseClient): Promise<void> {
+async function processPendingRecoveryUrl(client?: SupabaseClient | null): Promise<void> {
+  if (recoveryUrlCheckPromise) return recoveryUrlCheckPromise;
   if (recoveryUrlChecked || typeof window === 'undefined') return;
-  recoveryUrlChecked = true;
 
-  const info = detectInitialRecoveryContext();
-  if (info.errorMsg) {
-    cleanRecoveryUrlParams();
-    notifyRecoveryListeners(info.errorMsg);
-    return;
-  }
+  recoveryUrlCheckPromise = (async () => {
+    recoveryUrlChecked = true;
+    const info = detectInitialRecoveryContext();
 
-  if (info.tokenHash) {
-    try {
-      const { data, error } = await client.auth.verifyOtp({
-        token_hash: info.tokenHash,
-        type: 'recovery'
-      });
+    if (info.errorMsg) {
       cleanRecoveryUrlParams();
-      if (error || !data?.session) {
-        notifyRecoveryListeners(
-          error
-            ? mapSupabaseAuthError(error.message)
-            : 'पासवर्ड रीसेट लिंक अमान्य या समाप्त हो चुका है। कृपया नया लिंक मंगाएं।'
-        );
+      notifyRecoveryListeners(info.errorMsg);
+      return;
+    }
+
+    if (info.gmailToken) {
+      try {
+        const res = await fetch('/api/auth/gmail-reset/verify-link', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: info.gmailToken })
+        });
+        const data = await res.json();
+        cleanRecoveryUrlParams();
+        if (!res.ok || !data.valid) {
+          pendingGmailResetToken = null;
+          pendingGmailResetEmail = null;
+          notifyRecoveryListeners(
+            data.error || 'यह पासवर्ड रीसेट लिंक अमान्य है या इसकी समय-सीमा समाप्त हो चुकी है। कृपया नया लिंक मंगाएं।'
+          );
+          return;
+        }
+        pendingGmailResetToken = info.gmailToken;
+        pendingGmailResetEmail = data.email || null;
+        initialUrlWasRecovery = false;
+        notifyRecoveryListeners(null);
+        return;
+      } catch {
+        cleanRecoveryUrlParams();
+        pendingGmailResetToken = null;
+        pendingGmailResetEmail = null;
+        notifyRecoveryListeners('पासवर्ड रीसेट लिंक सत्यापित नहीं हो सका। कृपया नया लिंक मंगाएं।');
         return;
       }
-      authService.setAuthToken(data.session.access_token);
-      initialUrlWasRecovery = false;
-      notifyRecoveryListeners(null);
-    } catch {
-      cleanRecoveryUrlParams();
-      notifyRecoveryListeners('पासवर्ड रीसेट लिंक सत्यापित नहीं हो सका। कृपया नया लिंक मंगाएं।');
     }
-  }
+
+    if (info.tokenHash && client) {
+      try {
+        const { data, error } = await client.auth.verifyOtp({
+          token_hash: info.tokenHash,
+          type: 'recovery'
+        });
+        cleanRecoveryUrlParams();
+        if (error || !data?.session) {
+          notifyRecoveryListeners(
+            error
+              ? mapSupabaseAuthError(error.message)
+              : 'पासवर्ड रीसेट लिंक अमान्य या समाप्त हो चुका है। कृपया नया लिंक मंगाएं।'
+          );
+          return;
+        }
+        authService.setAuthToken(data.session.access_token);
+        initialUrlWasRecovery = false;
+        notifyRecoveryListeners(null);
+      } catch {
+        cleanRecoveryUrlParams();
+        notifyRecoveryListeners('पासवर्ड रीसेट लिंक सत्यापित नहीं हो सका। कृपया नया लिंक मंगाएं।');
+      }
+    }
+  })().finally(() => {
+    recoveryUrlCheckPromise = null;
+  });
+
+  return recoveryUrlCheckPromise;
 }
 
 async function ensureSupabaseClient(): Promise<SupabaseClient | null> {
@@ -690,6 +762,7 @@ export const authService = {
   async getAdminStatus(): Promise<{
     needsSetup: boolean;
     otpConfigured: boolean;
+    gmailResetConfigured?: boolean;
     supabaseAuthConfigured: boolean;
     supabaseConfig?: { url: string; anonKey: string } | null;
   }> {
@@ -709,33 +782,10 @@ export const authService = {
     return {
       needsSetup: false,
       otpConfigured: false,
+      gmailResetConfigured: false,
       supabaseAuthConfigured: Boolean(buildCfg),
       supabaseConfig: buildCfg
     };
-  },
-
-  async setupAdminPassword(
-    loginId: string,
-    passkey: string
-  ): Promise<{ success: boolean; user?: UserProfile; error?: string }> {
-    try {
-      const res = await fetch('/api/admin/setup', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ loginId, passkey })
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        return { success: false, error: data.error || 'प्रशासक पासवर्ड सेट करने में त्रुटि।' };
-      }
-      this.setAuthToken(data.token || null);
-      saveUserProfile(data.user);
-      notifyListeners(data.user);
-      return { success: true, user: data.user };
-    } catch {
-      return { success: false, error: 'प्रमाणीकरण सर्वर से संपर्क नहीं हो सका।' };
-    }
   },
 
   async verifyServerSession(): Promise<UserProfile | null> {
@@ -748,6 +798,20 @@ export const authService = {
         const {
           data: { session }
         } = await client.auth.getSession();
+
+        // Preserve password recovery flow: never treat a PASSWORD_RECOVERY link session as a normal login
+        if (pendingPasswordRecovery || initialUrlWasRecovery || pendingGmailResetToken) {
+          if (session?.access_token) {
+            this.setAuthToken(session.access_token);
+          }
+          if (initialUrlWasRecovery && session?.user && !pendingPasswordRecovery) {
+            initialUrlWasRecovery = false;
+            cleanRecoveryUrlParams();
+            notifyRecoveryListeners(null);
+          }
+          return null;
+        }
+
         if (session?.user && session.access_token) {
           const {
             data: { user: verifiedSbUser }
@@ -769,6 +833,10 @@ export const authService = {
       } catch (e) {
         console.error('Supabase session verification error:', e);
       }
+    }
+
+    if (pendingPasswordRecovery || pendingGmailResetToken || pendingRecoveryError) {
+      return null;
     }
 
     // 2. Verify server HttpOnly cookie / in-memory Bearer token
@@ -816,7 +884,7 @@ export const authService = {
   async loginAdmin(
     loginId: string,
     passkey: string
-  ): Promise<{ success: boolean; user?: UserProfile; needsSetup?: boolean; error?: string }> {
+  ): Promise<{ success: boolean; user?: UserProfile; error?: string }> {
     try {
       const res = await fetch('/api/admin/login', {
         method: 'POST',
@@ -829,7 +897,6 @@ export const authService = {
       if (!res.ok || !data.success) {
         return {
           success: false,
-          needsSetup: Boolean(data.needsSetup),
           error: data.error || 'अमान्य प्रशासक क्रेडेंशियल्स।'
         };
       }
@@ -855,7 +922,6 @@ export const authService = {
     user?: UserProfile;
     error?: string;
     notRegistered?: boolean;
-    needsSetup?: boolean;
   }> {
     const cleanId = identifier.trim();
     if (!cleanId) {
@@ -924,7 +990,6 @@ export const authService = {
         return {
           success: false,
           notRegistered: Boolean(data.notRegistered),
-          needsSetup: Boolean(data.needsSetup),
           error: data.error || supabaseAuthErrorMsg || 'लॉगिन विफल रहा।'
         };
       }
@@ -989,8 +1054,7 @@ export const authService = {
             joinedDate: 'हाल ही में'
           };
 
-          const emailRedirectTo =
-            typeof window !== 'undefined' ? `${window.location.origin}/dashboard` : undefined;
+          const emailRedirectTo = `${getAuthRedirectOrigin()}/dashboard`;
           const { data, error } = await client.auth.signUp({
             email: cleanEmail,
             password: cleanPassword,
@@ -1102,8 +1166,7 @@ export const authService = {
       return { success: false, message: 'सत्यापन ईमेल पुनः भेजने हेतु मान्य ईमेल आवश्यक है।' };
     }
     try {
-      const emailRedirectTo =
-        typeof window !== 'undefined' ? `${window.location.origin}/dashboard` : undefined;
+      const emailRedirectTo = `${getAuthRedirectOrigin()}/dashboard`;
       const { error } = await client.auth.resend({
         type: 'signup',
         email: cleanEmail,
@@ -1255,13 +1318,54 @@ export const authService = {
     }
   },
 
-  async requestPasswordResetEmail(email: string): Promise<{ success: boolean; message: string }> {
+  async requestPasswordResetEmail(
+    email: string
+  ): Promise<{ success: boolean; message: string; channel?: 'gmail' | 'supabase' }> {
     const cleanEmail = email.trim().toLowerCase();
+
+    // 1. Prefer Google Mail (Gmail SMTP) password reset when configured on server
+    try {
+      const redirectOrigin = getAuthRedirectOrigin();
+      const res = await fetch('/api/auth/gmail-reset/request', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: cleanEmail,
+          redirectOrigin
+        })
+      });
+      const data = await res.json();
+      if (!data.gmailNotConfigured) {
+        if (res.ok && data.success) {
+          pendingGmailResetChallenge = data.resetChallenge || null;
+          pendingGmailResetEmail = cleanEmail;
+          return {
+            success: true,
+            message:
+              data.message ||
+              'यदि यह ईमेल पता हमारे सिस्टम में पंजीकृत है, तो Google Mail (Gmail) द्वारा पासवर्ड रीसेट लिंक व कोड भेज दिया गया है।',
+            channel: 'gmail'
+          };
+        }
+        return {
+          success: false,
+          message: data.error || data.message || 'Google Mail पासवर्ड रीसेट अनुरोध विफल रहा।'
+        };
+      }
+    } catch {
+      // Fall through cleanly to Supabase Auth password reset
+    }
+
+    pendingGmailResetChallenge = null;
+    pendingGmailResetEmail = null;
+
+    // 2. Automatic fallback to Supabase Auth built-in resetPasswordForEmail
     const client = await ensureSupabaseClient();
     if (!client) {
       return {
         success: false,
-        message: 'Supabase ईमेल पासवर्ड रीसेट अभी सक्रिय नहीं है।'
+        message: 'ईमेल पासवर्ड रीसेट सेवा अभी सक्रिय नहीं है।'
       };
     }
 
@@ -1269,8 +1373,7 @@ export const authService = {
       'यदि यह ईमेल पता हमारे सिस्टम में पंजीकृत है, तो पासवर्ड रीसेट लिंक भेज दिया गया है। कृपया अपना इनबॉक्स व स्पैम फ़ोल्डर जांचें। (If an account exists for this email, a reset link has been sent.)';
 
     try {
-      const redirectTo =
-        typeof window !== 'undefined' ? `${window.location.origin}/reset-password` : undefined;
+      const redirectTo = `${getAuthRedirectOrigin()}/reset-password`;
       const { error } = await client.auth.resetPasswordForEmail(cleanEmail, { redirectTo });
       if (error) {
         const lower = error.message.toLowerCase();
@@ -1278,11 +1381,12 @@ export const authService = {
         if (lower.includes('rate limit') || lower.includes('too many requests') || lower.includes('security purposes')) {
           return { success: false, message: mapSupabaseAuthError(error.message) };
         }
-        return { success: true, message: neutralConfirmation };
+        return { success: true, message: neutralConfirmation, channel: 'supabase' };
       }
       return {
         success: true,
-        message: neutralConfirmation
+        message: neutralConfirmation,
+        channel: 'supabase'
       };
     } catch {
       return { success: false, message: 'पासवर्ड रीसेट अनुरोध विफल रहा।' };
@@ -1299,6 +1403,38 @@ export const authService = {
       return { success: false, error: 'कृपया अपने ईमेल में प्राप्त 6-अंकीय रीसेट कोड दर्ज करें।' };
     }
 
+    // 1. Verify Gmail SMTP OTP challenge when reset was initiated via Google Mail
+    if (pendingGmailResetChallenge && (!pendingGmailResetEmail || pendingGmailResetEmail === cleanEmail)) {
+      try {
+        const res = await fetch('/api/auth/gmail-reset/verify-otp', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: cleanEmail,
+            otp: cleanToken,
+            resetChallenge: pendingGmailResetChallenge
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success || !data.resetToken) {
+          return {
+            success: false,
+            error: data.error || 'अमान्य अथवा समाप्त हो चुका रीसेट कोड।'
+          };
+        }
+        pendingGmailResetToken = data.resetToken;
+        pendingGmailResetEmail = cleanEmail;
+        pendingGmailResetChallenge = null;
+        pendingPasswordRecovery = true;
+        pendingRecoveryError = null;
+        return { success: true };
+      } catch {
+        return { success: false, error: 'Google Mail रीसेट कोड सत्यापन विफल रहा।' };
+      }
+    }
+
+    // 2. Fallback to Supabase recovery OTP verification
     const client = await ensureSupabaseClient();
     if (!client) {
       return { success: false, error: 'Supabase सेवा उपलब्ध नहीं है।' };
@@ -1326,8 +1462,9 @@ export const authService = {
   },
 
   async hasActiveRecoverySession(): Promise<boolean> {
-    if (pendingPasswordRecovery) return true;
     const client = await ensureSupabaseClient();
+    await processPendingRecoveryUrl(client);
+    if (pendingGmailResetToken || pendingPasswordRecovery) return true;
     if (!client) return false;
     try {
       const {
@@ -1352,6 +1489,55 @@ export const authService = {
       };
     }
 
+    // 1. Complete Google Mail (Gmail SMTP) signed single-use token password reset
+    if (pendingGmailResetToken) {
+      try {
+        const res = await fetch('/api/auth/gmail-reset/confirm', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            token: pendingGmailResetToken,
+            newPassword: cleanPass
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          return {
+            success: false,
+            error: data.error || 'पासवर्ड अपडेट करने में त्रुटि हुई।'
+          };
+        }
+
+        pendingGmailResetToken = null;
+        pendingGmailResetChallenge = null;
+        pendingGmailResetEmail = null;
+        pendingPasswordRecovery = false;
+        pendingRecoveryError = null;
+        initialUrlWasRecovery = false;
+        cleanRecoveryUrlParams();
+
+        if (options?.signOutAfterReset !== false) {
+          const client = await ensureSupabaseClient();
+          if (client) {
+            try {
+              await client.auth.signOut();
+            } catch {
+              // Ignored
+            }
+          }
+          this.setAuthToken(null);
+          saveUserProfile(null);
+          notifyListeners(null);
+        }
+
+        return { success: true };
+      } catch {
+        return { success: false, error: 'पासवर्ड अपडेट सर्वर से संपर्क विफल रहा।' };
+      }
+    }
+
+    // 2. Fallback to active Supabase Auth recovery session
     const client = await ensureSupabaseClient();
     if (!client) {
       return { success: false, error: 'Supabase सेवा उपलब्ध नहीं है।' };
@@ -1461,6 +1647,9 @@ export const authService = {
   clearPendingRecoveryState(): void {
     pendingPasswordRecovery = false;
     pendingRecoveryError = null;
+    pendingGmailResetToken = null;
+    pendingGmailResetChallenge = null;
+    pendingGmailResetEmail = null;
   },
 
   subscribePasswordRecovery(listener: RecoveryListener): () => void {
@@ -1833,6 +2022,60 @@ export const authService = {
       const data = await res.json();
       if (!res.ok || !data.success) {
         return { success: false, error: data.error || 'उपयोगकर्ता हटाया नहीं जा सका।' };
+      }
+      return { success: true };
+    } catch {
+      return { success: false, error: 'सर्वर से संपर्क नहीं हो सका।' };
+    }
+  },
+
+  async getAdminSubscribers(): Promise<{
+    success: boolean;
+    subscribers?: AdminSubscriberRecord[];
+    stats?: {
+      total: number;
+      supabaseCount: number;
+      localCount: number;
+      hasServiceRoleKey: boolean;
+    };
+    error?: string;
+  }> {
+    try {
+      const token = this.getAuthToken();
+      const headers: Record<string, string> = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch('/api/admin/subscribers', {
+        credentials: 'include',
+        headers
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return { success: false, error: data.error || 'सब्सक्राइबर ईमेल सूची लोड नहीं हो सकी।' };
+      }
+      return {
+        success: true,
+        subscribers: Array.isArray(data.subscribers) ? data.subscribers : [],
+        stats: data.stats
+      };
+    } catch {
+      return { success: false, error: 'सर्वर से संपर्क नहीं हो सका।' };
+    }
+  },
+
+  async deleteAdminSubscriber(idOrEmail: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      const token = this.getAuthToken();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch('/api/admin/subscribers/delete', {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify({ idOrEmail })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        return { success: false, error: data.error || 'सब्सक्राइबर ईमेल हटाया नहीं जा सका।' };
       }
       return { success: true };
     } catch {

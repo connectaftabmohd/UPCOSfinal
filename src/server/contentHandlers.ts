@@ -6,10 +6,12 @@
 import { dbService } from './dbService';
 import { supabaseService } from './supabaseService';
 import {
+  checkRateLimit,
   extractSessionToken,
   isRequestOriginAllowed,
   validateSessionToken
 } from './securityService';
+import type { AdminSubscriberRecord } from '../types';
 import type { AuthRouteRequest, AuthRouteResponse } from './authHandlers';
 
 function requireAdminSession(req: AuthRouteRequest): AuthRouteResponse | null {
@@ -291,5 +293,135 @@ export async function handleAdminSupabaseSeed(req: AuthRouteRequest): Promise<Au
       success: true,
       syncedCounts: result.synced
     }
+  };
+}
+
+export async function handleNewsletterSubscribe(req: AuthRouteRequest): Promise<AuthRouteResponse> {
+  if (!isRequestOriginAllowed(req.headers)) {
+    return { status: 403, body: { success: false, error: 'Forbidden origin' } };
+  }
+  const { email, honeypot } = req.body || {};
+  if (honeypot) {
+    return { status: 200, body: { success: true } };
+  }
+
+  const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  if (!cleanEmail || cleanEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+    return { status: 400, body: { success: false, error: 'कृपया एक वैध ईमेल पता दर्ज करें।' } };
+  }
+
+  if (!checkRateLimit(`newsletter_sub:${cleanEmail}`, 5, 60 * 60 * 1000)) {
+    return { status: 429, body: { success: false, error: 'कृपया थोड़ी देर बाद पुनः प्रयास करें।' } };
+  }
+
+  const { record, alreadyExists } = dbService.saveSubscriber(cleanEmail);
+  if (!alreadyExists && supabaseService.isConfigured()) {
+    await supabaseService.saveContact(record);
+  }
+
+  return {
+    status: 200,
+    body: {
+      success: true,
+      alreadyExists,
+      subscriber: {
+        id: record.id,
+        email: cleanEmail,
+        createdAt: record.createdAt
+      }
+    }
+  };
+}
+
+export async function handleAdminGetSubscribers(req: AuthRouteRequest): Promise<AuthRouteResponse> {
+  const authErr = requireAdminSession(req);
+  if (authErr) return authErr;
+
+  const remoteSubscribers = supabaseService.isConfigured() ? await supabaseService.getSubscribers() : [];
+  const localSubscribers = dbService.getSubscribers();
+
+  const mergedMap = new Map<string, AdminSubscriberRecord>();
+
+  for (const r of remoteSubscribers) {
+    const cleanEmail = r.email.trim().toLowerCase();
+    if (!cleanEmail) continue;
+    mergedMap.set(cleanEmail, {
+      id: r.id,
+      email: cleanEmail,
+      createdAt: r.createdAt,
+      source: 'supabase'
+    });
+  }
+
+  for (const l of localSubscribers) {
+    const cleanEmail = l.email.trim().toLowerCase();
+    if (!cleanEmail) continue;
+    const existing = mergedMap.get(cleanEmail);
+    if (existing) {
+      mergedMap.set(cleanEmail, {
+        ...existing,
+        source: 'synced'
+      });
+    } else {
+      mergedMap.set(cleanEmail, {
+        id: l.id,
+        email: cleanEmail,
+        createdAt: l.createdAt,
+        source: 'local'
+      });
+    }
+  }
+
+  const subscribers = Array.from(mergedMap.values()).sort((a, b) => {
+    const timeA = Date.parse(a.createdAt || '') || 0;
+    const timeB = Date.parse(b.createdAt || '') || 0;
+    return timeB - timeA;
+  });
+
+  return {
+    status: 200,
+    body: {
+      success: true,
+      subscribers,
+      stats: {
+        total: subscribers.length,
+        supabaseCount: subscribers.filter((s) => s.source === 'supabase' || s.source === 'synced').length,
+        localCount: subscribers.filter((s) => s.source === 'local' || s.source === 'synced').length,
+        hasServiceRoleKey: supabaseService.hasServiceRoleKey()
+      }
+    }
+  };
+}
+
+export async function handleAdminDeleteSubscriber(req: AuthRouteRequest): Promise<AuthRouteResponse> {
+  if (!isRequestOriginAllowed(req.headers)) {
+    return { status: 403, body: { success: false, error: 'Forbidden origin' } };
+  }
+  const authErr = requireAdminSession(req);
+  if (authErr) return authErr;
+
+  const target =
+    typeof req.body?.idOrEmail === 'string'
+      ? req.body.idOrEmail.trim()
+      : typeof req.body?.email === 'string'
+      ? req.body.email.trim()
+      : typeof req.body?.id === 'string'
+      ? req.body.id.trim()
+      : '';
+
+  if (!target) {
+    return { status: 400, body: { success: false, error: 'Subscriber ID or email is required.' } };
+  }
+
+  const localDeleted = dbService.deleteSubscriber(target);
+  const remoteDeleted = supabaseService.isConfigured() ? await supabaseService.deleteSubscriber(target) : false;
+
+  if (!localDeleted && !remoteDeleted) {
+    return { status: 404, body: { success: false, error: 'Subscriber not found.' } };
+  }
+
+  return {
+    status: 200,
+    body: { success: true }
   };
 }

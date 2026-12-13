@@ -209,6 +209,34 @@ export const supabaseService = {
     }
   },
 
+  async findAuthUserByEmail(email: string): Promise<{ supabaseUserId: string; email: string } | null> {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail || !this.hasServiceRoleKey()) return null;
+
+    const users = await this.listAuthUsers();
+    const match = users.find((u) => (u.email || '').trim().toLowerCase() === cleanEmail);
+    if (!match) return null;
+    return { supabaseUserId: match.supabaseUserId, email: match.email || cleanEmail };
+  },
+
+  async updateAuthUserPasswordByEmail(email: string, newPassword: string): Promise<boolean> {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const cleanPass = (newPassword || '').trim();
+    if (!cleanEmail || cleanPass.length < 6 || !this.hasServiceRoleKey()) return false;
+
+    const authUser = await this.findAuthUserByEmail(cleanEmail);
+    if (authUser?.supabaseUserId) {
+      return this.updateAuthUserById(authUser.supabaseUserId, { password: cleanPass });
+    }
+
+    const portalUser = await this.findUserByIdentifier(cleanEmail);
+    if (portalUser?.id && portalUser.id.startsWith('sb-')) {
+      return this.updateAuthUserById(portalUser.id, { password: cleanPass });
+    }
+
+    return false;
+  },
+
   /**
    * Free Email OTP via Supabase Built-in Auth (zero custom tables required)
    */
@@ -561,6 +589,36 @@ export const supabaseService = {
     }
   },
 
+  async updateUserPasswordByEmail(
+    email: string,
+    passwordHash: string,
+    salt: string
+  ): Promise<StoredUserRecord | null> {
+    const client = getDbClient();
+    if (!client) return null;
+
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail) return null;
+
+    try {
+      const { data, error } = await client
+        .from('portal_users')
+        .update({
+          password_hash: passwordHash,
+          salt,
+          is_verified: true,
+          updated_at: new Date().toISOString()
+        })
+        .ilike('email', cleanEmail)
+        .select('*')
+        .maybeSingle();
+      if (error || !data) return null;
+      return mapRowToStoredUser(data);
+    } catch {
+      return null;
+    }
+  },
+
   async getAllUsers(): Promise<
     Array<{
       id: string;
@@ -663,6 +721,67 @@ export const supabaseService = {
         created_at: record.createdAt
       });
       return !error;
+    } catch {
+      return false;
+    }
+  },
+
+  async getSubscribers(): Promise<Array<{ id: string; email: string; createdAt: string }>> {
+    const client = getDbClient();
+    if (!client) return [];
+
+    const seen = new Set<string>();
+    const results: Array<{ id: string; email: string; createdAt: string }> = [];
+
+    try {
+      const { data, error } = await client
+        .from('portal_contacts')
+        .select('id, name, email, subject, created_at')
+        .or('subject.eq.Weekly Newsletter Subscription,name.eq.Newsletter Subscriber')
+        .order('created_at', { ascending: false });
+
+      if (!error && Array.isArray(data)) {
+        for (const row of data) {
+          const cleanEmail = String(row.email || '').trim().toLowerCase();
+          if (!cleanEmail || seen.has(cleanEmail)) continue;
+          seen.add(cleanEmail);
+          results.push({
+            id: String(row.id),
+            email: cleanEmail,
+            createdAt: row.created_at || new Date().toISOString()
+          });
+        }
+      }
+    } catch {
+      // Non-fatal
+    }
+
+    return results;
+  },
+
+  async deleteSubscriber(idOrEmail: string): Promise<boolean> {
+    const client = getDbClient();
+    const target = (idOrEmail || '').trim().toLowerCase();
+    if (!client || !target) return false;
+
+    try {
+      const { data, error } = await client
+        .from('portal_contacts')
+        .select('id, email, name, subject')
+        .or('subject.eq.Weekly Newsletter Subscription,name.eq.Newsletter Subscriber');
+      if (error || !Array.isArray(data)) return false;
+
+      const matchingIds = data
+        .filter((row: any) => {
+          const idMatch = String(row.id || '').toLowerCase() === target;
+          const emailMatch = String(row.email || '').trim().toLowerCase() === target;
+          return idMatch || emailMatch;
+        })
+        .map((row: any) => String(row.id));
+
+      if (matchingIds.length === 0) return false;
+      const { error: delErr } = await client.from('portal_contacts').delete().in('id', matchingIds);
+      return !delErr;
     } catch {
       return false;
     }

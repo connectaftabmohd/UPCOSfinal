@@ -175,6 +175,13 @@ export interface AdminUserRecord {
   source: 'supabase' | 'local' | 'synced';
 }
 
+export interface AdminSubscriberRecord {
+  id: string;
+  email: string;
+  createdAt: string;
+  source: 'supabase' | 'local' | 'synced';
+}
+
 export type PageView = 
   | { type: 'home' }
   | { type: 'news-list'; category?: string; department?: string }

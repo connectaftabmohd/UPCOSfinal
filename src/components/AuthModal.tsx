@@ -26,7 +26,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 }) => {
   const [activeView, setActiveView] = useState<'login' | 'register' | 'forgot'>(initialTab);
   const [sharedIdentifier, setSharedIdentifier] = useState('');
-  const [needsAdminSetup, setNeedsAdminSetup] = useState(false);
   const [otpConfigured, setOtpConfigured] = useState(false);
   const [supabaseAuthConfigured, setSupabaseAuthConfigured] = useState(true);
 
@@ -44,7 +43,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     authService
       .getAdminStatus()
       .then((status) => {
-        setNeedsAdminSetup(Boolean(status.needsSetup));
         setOtpConfigured(Boolean(status.otpConfigured));
         setSupabaseAuthConfigured(Boolean(status.supabaseAuthConfigured));
       })
@@ -188,8 +186,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {activeView === 'login' && (
             <LoginModal
               initialIdentifier={sharedIdentifier}
-              needsAdminSetup={needsAdminSetup}
-              onNeedsAdminSetup={setNeedsAdminSetup}
               otpConfigured={otpConfigured}
               supabaseAuthConfigured={supabaseAuthConfigured}
               onSuccess={handleAuthSuccess}

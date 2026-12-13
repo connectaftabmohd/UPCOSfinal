@@ -793,6 +793,7 @@ function MainApp() {
         window.location.hash.includes('access_token=') ||
         window.location.hash.includes('type=recovery') ||
         window.location.hash.includes('error_description=') ||
+        window.location.search.includes('gmail_token=') ||
         window.location.search.includes('code=') ||
         window.location.search.includes('token_hash=') ||
         window.location.search.includes('type=recovery') ||
@@ -814,7 +815,8 @@ function MainApp() {
               setIsPasswordRecoveryMode(true);
             }
             if (window.location.pathname !== '/reset-password') {
-              setIsAuthModalOpen(true);
+              setIsAuthModalOpen(false);
+              navigate('/reset-password', { replace: true });
             }
           });
           authService

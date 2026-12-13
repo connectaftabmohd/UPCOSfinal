@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  KeyRound,
   Loader2,
   Lock,
   Mail,
@@ -20,8 +19,6 @@ import { UserProfile } from '../types';
 interface LoginModalProps {
   initialIdentifier?: string;
   infoBanner?: string | null;
-  needsAdminSetup: boolean;
-  onNeedsAdminSetup: (needsSetup: boolean) => void;
   otpConfigured: boolean;
   supabaseAuthConfigured: boolean;
   onSuccess: (user: UserProfile) => void;
@@ -52,8 +49,6 @@ function isValidLoginIdentifier(value: string): boolean {
 export const LoginModal: React.FC<LoginModalProps> = ({
   initialIdentifier = '',
   infoBanner = null,
-  needsAdminSetup,
-  onNeedsAdminSetup,
   otpConfigured,
   supabaseAuthConfigured,
   onSuccess,
@@ -65,12 +60,10 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
   const [loginId, setLoginId] = useState(initialIdentifier);
   const [password, setPassword] = useState('');
-  const [adminConfirmPassword, setAdminConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [showAdminConfirm, setShowAdminConfirm] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
 
-  const [fieldErrors, setFieldErrors] = useState<{ loginId?: string; password?: string; adminConfirm?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<{ loginId?: string; password?: string }>({});
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [isNotRegistered, setIsNotRegistered] = useState(false);
@@ -127,7 +120,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     setNeedsEmailConfirm(false);
     setResendInfo('');
 
-    const nextErrors: { loginId?: string; password?: string; adminConfirm?: string } = {};
+    const nextErrors: { loginId?: string; password?: string } = {};
     const trimmedId = normalizeIdentifier(loginId);
 
     if (!trimmedId) {
@@ -138,12 +131,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
     if (!password.trim()) {
       nextErrors.password = isAdminSelected ? 'Admin password is required.' : 'Password is required.';
-    } else if (isAdminSelected && needsAdminSetup && password.trim().length < 6) {
-      nextErrors.password = 'Admin password must be at least 6 characters.';
-    }
-
-    if (isAdminSelected && needsAdminSetup && password.trim() !== adminConfirmPassword.trim()) {
-      nextErrors.adminConfirm = 'Admin passwords do not match.';
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -156,9 +143,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
     try {
       const res = isAdminSelected
-        ? needsAdminSetup
-          ? await authService.setupAdminPassword(trimmedId, password)
-          : await authService.loginAdmin(trimmedId, password)
+        ? await authService.loginAdmin(trimmedId, password)
         : await authService.login(trimmedId, password);
 
       if (res.success && res.user) {
@@ -173,9 +158,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         }, 400);
       } else {
         setLoading(false);
-        if ('needsSetup' in res && res.needsSetup) {
-          onNeedsAdminSetup(true);
-        }
         if ('notRegistered' in res && res.notRegistered) {
           setIsNotRegistered(true);
         }
@@ -409,7 +391,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label htmlFor="login-password" className="block text-xs font-semibold text-slate-700">
-                {isAdminSelected && needsAdminSetup ? 'Create Admin Password' : 'Password'}
+                Password
               </label>
             </div>
             <div className="relative">
@@ -424,7 +406,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   setPassword(e.target.value);
                   if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
                 }}
-                autoComplete={isAdminSelected && needsAdminSetup ? 'new-password' : 'current-password'}
+                autoComplete="current-password"
                 placeholder="Enter your password"
                 aria-invalid={Boolean(fieldErrors.password)}
                 aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
@@ -449,43 +431,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({
               </p>
             )}
           </div>
-
-          {/* Admin first-time confirm password */}
-          {isAdminSelected && needsAdminSetup && (
-            <div>
-              <label htmlFor="admin-confirm-password" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Confirm Admin Password
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                  <KeyRound className="w-4 h-4" />
-                </div>
-                <input
-                  id="admin-confirm-password"
-                  type={showAdminConfirm ? 'text' : 'password'}
-                  value={adminConfirmPassword}
-                  onChange={(e) => {
-                    setAdminConfirmPassword(e.target.value);
-                    if (fieldErrors.adminConfirm) setFieldErrors((prev) => ({ ...prev, adminConfirm: undefined }));
-                  }}
-                  autoComplete="new-password"
-                  placeholder="Re-enter admin password"
-                  className="w-full pl-10 pr-11 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 bg-slate-50 focus:bg-white focus:border-blue-800 focus:ring-2 focus:ring-blue-900/15 outline-none transition"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowAdminConfirm((prev) => !prev)}
-                  aria-label={showAdminConfirm ? 'Hide confirm password' : 'Show confirm password'}
-                  className="absolute inset-y-0 right-0 px-3.5 flex items-center text-slate-400 hover:text-slate-700 transition cursor-pointer"
-                >
-                  {showAdminConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-              {fieldErrors.adminConfirm && (
-                <p className="text-xs text-rose-600 mt-1 font-medium">{fieldErrors.adminConfirm}</p>
-              )}
-            </div>
-          )}
 
           {/* 4 & 5. Remember Me + Forgot Password */}
           <div className="flex items-center justify-between gap-3 pt-0.5">
@@ -524,9 +469,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
               </>
             ) : (
               <>
-                <span>
-                  {isAdminSelected && needsAdminSetup ? 'Set Password & Login' : 'Login'}
-                </span>
+                <span>Login</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}

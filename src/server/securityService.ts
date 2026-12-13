@@ -159,121 +159,48 @@ async function resolveAdminCredential() {
 }
 
 export async function isAdminSetupRequiredAsync(): Promise<boolean> {
-  const envPass = process.env.ADMIN_PASSWORD?.trim();
-  if (envPass) return false;
-  const cred = await resolveAdminCredential();
-  return !cred;
+  return false;
 }
 
 /**
- * Check if initial first-run admin password setup is needed (sync fallback)
+ * Admin password setup via web UI is disabled (password login only)
  */
 export function isAdminSetupRequired(): boolean {
-  const envPass = process.env.ADMIN_PASSWORD?.trim();
-  if (envPass) return false;
-  const savedCred = dbService.getAdminCredential();
-  return !savedCred;
+  return false;
 }
 
-/**
- * First-run atomic admin password claim (locks itself once claimed or when ADMIN_PASSWORD env is set)
- */
 export async function setupInitialAdminPasswordAsync(
-  loginId: string,
-  passkey: string
+  _loginId: string,
+  _passkey: string
 ): Promise<{ success: boolean; error?: string }> {
-  if (!(await isAdminSetupRequiredAsync())) {
-    return {
-      success: false,
-      error: 'प्रशासक पासवर्ड पहले से सेट है। कृपया लॉगिन करें।'
-    };
-  }
-
-  const cleanId = (loginId || 'admin').trim().toLowerCase();
-  if (!isAdminIdentifier(cleanId)) {
-    return { success: false, error: 'अमान्य व्यवस्थापक पहचानकर्ता (Login ID)।' };
-  }
-
-  const cleanPass = (passkey || '').trim();
-  if (cleanPass.length < 6) {
-    return {
-      success: false,
-      error: 'प्रशासक पासवर्ड कम से कम 6 अक्षरों/अंकों का होना अनिवार्य है।'
-    };
-  }
-
-  const expectedAdminEmail = (process.env.ADMIN_EMAIL || 'aftab.mohd9@gmail.com').toLowerCase();
-  const { hash, salt } = hashPassword(cleanPass);
-  const record = {
-    email: expectedAdminEmail,
-    hash,
-    salt,
-    updatedAt: new Date().toISOString()
+  return {
+    success: false,
+    error: 'प्रशासक पासवर्ड सेट या रीसेट करने की अनुमति नहीं है। कृपया केवल प्रशासक पासवर्ड से लॉगिन करें।'
   };
-  dbService.setAdminCredential(record);
-  if (supabaseService.isConfigured()) {
-    await supabaseService.setAdminCredential(record);
-  }
-
-  return { success: true };
 }
 
 export function setupInitialAdminPassword(
-  loginId: string,
-  passkey: string
+  _loginId: string,
+  _passkey: string
 ): { success: boolean; error?: string } {
-  if (!isAdminSetupRequired()) {
-    return {
-      success: false,
-      error: 'प्रशासक पासवर्ड पहले से सेट है। कृपया लॉगिन करें।'
-    };
-  }
-
-  const cleanId = (loginId || 'admin').trim().toLowerCase();
-  if (!isAdminIdentifier(cleanId)) {
-    return { success: false, error: 'अमान्य व्यवस्थापक पहचानकर्ता (Login ID)।' };
-  }
-
-  const cleanPass = (passkey || '').trim();
-  if (cleanPass.length < 6) {
-    return {
-      success: false,
-      error: 'प्रशासक पासवर्ड कम से कम 6 अक्षरों/अंकों का होना अनिवार्य है।'
-    };
-  }
-
-  const expectedAdminEmail = (process.env.ADMIN_EMAIL || 'aftab.mohd9@gmail.com').toLowerCase();
-  const { hash, salt } = hashPassword(cleanPass);
-  dbService.setAdminCredential({
-    email: expectedAdminEmail,
-    hash,
-    salt,
-    updatedAt: new Date().toISOString()
-  });
-
-  return { success: true };
+  return {
+    success: false,
+    error: 'प्रशासक पासवर्ड सेट या रीसेट करने की अनुमति नहीं है। कृपया केवल प्रशासक पासवर्ड से लॉगिन करें।'
+  };
 }
 
 /**
- * Administrator Authentication (Async Supabase-aware + Sync)
+ * Administrator Authentication (Password Login Only)
  */
 export async function verifyAdminCredentialsAsync(
   loginId: string,
   passkey: string
-): Promise<{ success: boolean; needsSetup?: boolean; error?: string }> {
+): Promise<{ success: boolean; error?: string }> {
   const cleanId = (loginId || '').trim().toLowerCase();
   const cleanPass = (passkey || '').trim();
 
   if (!isAdminIdentifier(cleanId)) {
     return { success: false, error: 'अमान्य व्यवस्थापक पहचानकर्ता (Login ID)।' };
-  }
-
-  if (await isAdminSetupRequiredAsync()) {
-    return {
-      success: false,
-      needsSetup: true,
-      error: 'प्रशासक पासवर्ड अभी सेट नहीं है। कृपया पहले नया प्रशासक पासवर्ड सेट करें।'
-    };
   }
 
   if (!cleanPass) {
@@ -311,20 +238,12 @@ export async function verifyAdminCredentialsAsync(
 export function verifyAdminCredentials(
   loginId: string,
   passkey: string
-): { success: boolean; needsSetup?: boolean; error?: string } {
+): { success: boolean; error?: string } {
   const cleanId = (loginId || '').trim().toLowerCase();
   const cleanPass = (passkey || '').trim();
 
   if (!isAdminIdentifier(cleanId)) {
     return { success: false, error: 'अमान्य व्यवस्थापक पहचानकर्ता (Login ID)।' };
-  }
-
-  if (isAdminSetupRequired()) {
-    return {
-      success: false,
-      needsSetup: true,
-      error: 'प्रशासक पासवर्ड अभी सेट नहीं है। कृपया पहले नया प्रशासक पासवर्ड सेट करें।'
-    };
   }
 
   if (!cleanPass) {
@@ -646,6 +565,146 @@ export function validateVerificationToken(token: string, mobile: string): boolea
 
   consumedChallengeIds.add(payload.jti);
   return true;
+}
+
+/**
+ * Signed Single-Use Google Mail (Gmail) Password Reset Link & OTP Tokens
+ */
+interface SignedGmailResetOtpChallenge {
+  jti: string;
+  email: string;
+  otpHash: string;
+  salt: string;
+  purpose: 'gmail_reset_otp';
+  exp: number;
+}
+
+interface SignedGmailResetToken {
+  jti: string;
+  email: string;
+  purpose: 'gmail_reset_token';
+  exp: number;
+}
+
+const GMAIL_RESET_TTL_MS = 15 * 60 * 1000; // 15 minutes
+
+export function createGmailResetBundle(email: string): {
+  rawOtp: string;
+  otpChallenge: string;
+  linkToken: string;
+} {
+  const cleanEmail = email.trim().toLowerCase();
+  const now = Date.now();
+  const rawOtp = crypto.randomInt(100000, 1000000).toString();
+  const salt = crypto.randomBytes(16).toString('hex');
+  const otpHash = crypto.createHash('sha256').update(rawOtp + salt).digest('hex');
+
+  const otpChallenge = signTokenPayload<SignedGmailResetOtpChallenge>({
+    jti: crypto.randomBytes(16).toString('hex'),
+    email: cleanEmail,
+    otpHash,
+    salt,
+    purpose: 'gmail_reset_otp',
+    exp: now + GMAIL_RESET_TTL_MS
+  });
+
+  const linkToken = signTokenPayload<SignedGmailResetToken>({
+    jti: crypto.randomBytes(16).toString('hex'),
+    email: cleanEmail,
+    purpose: 'gmail_reset_token',
+    exp: now + GMAIL_RESET_TTL_MS
+  });
+
+  return { rawOtp, otpChallenge, linkToken };
+}
+
+export function verifyGmailResetOtpChallenge(
+  email: string,
+  userEnteredOtp: string,
+  otpChallenge: string
+): { success: boolean; resetToken?: string; error?: string } {
+  const cleanEmail = (email || '').trim().toLowerCase();
+  const cleanOtp = (userEnteredOtp || '').trim().replace(/\D/g, '');
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    return { success: false, error: 'कृपया मान्य ईमेल पता दर्ज करें।' };
+  }
+  if (cleanOtp.length !== 6) {
+    return { success: false, error: 'कृपया ईमेल में प्राप्त 6 अंकों का रीसेट कोड दर्ज करें।' };
+  }
+
+  const challenge = verifyTokenPayload<SignedGmailResetOtpChallenge>(otpChallenge);
+  if (
+    !challenge ||
+    challenge.purpose !== 'gmail_reset_otp' ||
+    challenge.email !== cleanEmail ||
+    Date.now() > challenge.exp ||
+    consumedChallengeIds.has(challenge.jti)
+  ) {
+    return {
+      success: false,
+      error: 'रीसेट कोड अमान्य अथवा समाप्त हो चुका है। कृपया नया रीसेट ईमेल मंगाएं।'
+    };
+  }
+
+  if (!checkRateLimit(`gmail_otp_verify:${challenge.jti}`, 5, GMAIL_RESET_TTL_MS)) {
+    consumedChallengeIds.add(challenge.jti);
+    return {
+      success: false,
+      error: 'अधिकतम असफल प्रयास पूर्ण हो चुके हैं। कृपया नया पासवर्ड रीसेट ईमेल मंगाएं।'
+    };
+  }
+
+  const computedHash = crypto.createHash('sha256').update(cleanOtp + challenge.salt).digest('hex');
+  const a = Buffer.from(computedHash, 'hex');
+  const b = Buffer.from(challenge.otpHash, 'hex');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return { success: false, error: 'गलत रीसेट कोड! कृपया ईमेल से सही 6-अंकीय कोड दर्ज करें।' };
+  }
+
+  consumedChallengeIds.add(challenge.jti);
+  const resetToken = signTokenPayload<SignedGmailResetToken>({
+    jti: crypto.randomBytes(16).toString('hex'),
+    email: cleanEmail,
+    purpose: 'gmail_reset_token',
+    exp: Date.now() + GMAIL_RESET_TTL_MS
+  });
+
+  return { success: true, resetToken };
+}
+
+export function inspectGmailResetToken(token: string): { valid: boolean; email?: string; error?: string } {
+  const payload = verifyTokenPayload<SignedGmailResetToken>(token);
+  if (
+    !payload ||
+    payload.purpose !== 'gmail_reset_token' ||
+    !payload.email ||
+    Date.now() > payload.exp ||
+    consumedChallengeIds.has(payload.jti)
+  ) {
+    return {
+      valid: false,
+      error: 'यह पासवर्ड रीसेट लिंक अमान्य है या इसकी समय-सीमा समाप्त हो चुकी है। कृपया नया लिंक मंगाएं।'
+    };
+  }
+  return { valid: true, email: payload.email };
+}
+
+export function consumeGmailResetToken(token: string): { valid: boolean; email?: string; error?: string } {
+  const payload = verifyTokenPayload<SignedGmailResetToken>(token);
+  if (
+    !payload ||
+    payload.purpose !== 'gmail_reset_token' ||
+    !payload.email ||
+    Date.now() > payload.exp ||
+    consumedChallengeIds.has(payload.jti)
+  ) {
+    return {
+      valid: false,
+      error: 'पासवर्ड रीसेट टोकन अमान्य अथवा समाप्त हो चुका है। कृपया पुनः रीसेट ईमेल मंगाएं।'
+    };
+  }
+  consumedChallengeIds.add(payload.jti);
+  return { valid: true, email: payload.email };
 }
 
 /**

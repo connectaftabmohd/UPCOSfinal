@@ -18,6 +18,10 @@ import {
   handleAuthVerify,
   handleEmailOtpRequest,
   handleEmailOtpVerify,
+  handleGmailResetConfirm,
+  handleGmailResetRequest,
+  handleGmailResetVerifyLink,
+  handleGmailResetVerifyOtp,
   handleLogout,
   handleRequestOtp,
   handleSupabaseSessionSync,
@@ -26,6 +30,8 @@ import {
 } from "./src/server/authHandlers";
 import {
   handleAdminContentSync,
+  handleAdminDeleteSubscriber,
+  handleAdminGetSubscribers,
   handleAdminSupabaseSeed,
   handleAdminSupabaseStatus,
   handleContentBootstrap,
@@ -33,6 +39,7 @@ import {
   handleGetCommunity,
   handleGetNews,
   handleGetOrders,
+  handleNewsletterSubscribe,
   handleReportCommunityPost
 } from "./src/server/contentHandlers";
 import { dbService } from "./src/server/dbService";
@@ -133,6 +140,10 @@ async function startServer() {
   app.post("/api/auth/email-otp/verify", async (req, res) => sendAuthRes(res, await handleEmailOtpVerify(toAuthReq(req))));
   app.post("/api/auth/supabase-session", async (req, res) => sendAuthRes(res, await handleSupabaseSessionSync(toAuthReq(req))));
   app.post("/api/auth/reset-password", async (req, res) => sendAuthRes(res, await handleAuthResetPassword(toAuthReq(req))));
+  app.post("/api/auth/gmail-reset/request", async (req, res) => sendAuthRes(res, await handleGmailResetRequest(toAuthReq(req))));
+  app.post("/api/auth/gmail-reset/verify-otp", async (req, res) => sendAuthRes(res, await handleGmailResetVerifyOtp(toAuthReq(req))));
+  app.post("/api/auth/gmail-reset/verify-link", (req, res) => sendAuthRes(res, handleGmailResetVerifyLink(toAuthReq(req))));
+  app.post("/api/auth/gmail-reset/confirm", async (req, res) => sendAuthRes(res, await handleGmailResetConfirm(toAuthReq(req))));
   app.post("/api/auth/profile", async (req, res) => sendAuthRes(res, await handleAuthProfileUpdate(toAuthReq(req))));
   app.post("/api/auth/logout", (req, res) => sendAuthRes(res, handleLogout(toAuthReq(req))));
 
@@ -140,7 +151,8 @@ async function startServer() {
   app.post("/api/request-otp", async (req, res) => sendAuthRes(res, await handleRequestOtp(toAuthReq(req))));
   app.post("/api/verify-otp", (req, res) => sendAuthRes(res, handleVerifyOtp(toAuthReq(req))));
 
-  // 4. Contact Form Submission (Honeypot anti-spam protected)
+  // 4. Contact Form & Newsletter Subscription Endpoints
+  app.post("/api/newsletter/subscribe", async (req, res) => sendAuthRes(res, await handleNewsletterSubscribe(toAuthReq(req))));
   app.post("/api/contact", async (req, res) => {
     const { name, email, phone, subject, message, honeypot } = req.body;
     if (honeypot) {
@@ -164,7 +176,9 @@ async function startServer() {
   app.post("/api/content/community", async (req, res) => sendAuthRes(res, await handleCreateCommunityPost(toAuthReq(req))));
   app.post("/api/content/community/report", async (req, res) => sendAuthRes(res, await handleReportCommunityPost(toAuthReq(req))));
 
-  // 6. Admin Supabase Database Setup & Content Sync APIs
+  // 6. Admin Subscribers, Supabase Database Setup & Content Sync APIs
+  app.get("/api/admin/subscribers", async (req, res) => sendAuthRes(res, await handleAdminGetSubscribers(toAuthReq(req))));
+  app.post("/api/admin/subscribers/delete", async (req, res) => sendAuthRes(res, await handleAdminDeleteSubscriber(toAuthReq(req))));
   app.get("/api/admin/supabase-status", async (req, res) => sendAuthRes(res, await handleAdminSupabaseStatus(toAuthReq(req))));
   app.post("/api/admin/content/sync", async (req, res) => sendAuthRes(res, await handleAdminContentSync(toAuthReq(req))));
   app.post("/api/admin/supabase-seed", async (req, res) => sendAuthRes(res, await handleAdminSupabaseSeed(toAuthReq(req))));

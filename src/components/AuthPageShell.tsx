@@ -25,16 +25,15 @@ export const AuthPageShell: React.FC<AuthPageShellProps> = ({
   onNavigateAuth
 }) => {
   const [sharedIdentifier, setSharedIdentifier] = useState('');
-  const [needsAdminSetup, setNeedsAdminSetup] = useState(false);
   const [otpConfigured, setOtpConfigured] = useState(false);
   const [supabaseAuthConfigured, setSupabaseAuthConfigured] = useState(true);
   const [verifiedRecoverySession, setVerifiedRecoverySession] = useState(recoveryMode);
+  const [checkingRecovery, setCheckingRecovery] = useState(mode === 'reset' && !recoveryMode && !recoveryError);
 
   useEffect(() => {
     authService
       .getAdminStatus()
       .then((status) => {
-        setNeedsAdminSetup(Boolean(status.needsSetup));
         setOtpConfigured(Boolean(status.otpConfigured));
         setSupabaseAuthConfigured(Boolean(status.supabaseAuthConfigured));
       })
@@ -44,21 +43,37 @@ export const AuthPageShell: React.FC<AuthPageShellProps> = ({
   }, []);
 
   useEffect(() => {
-    if (mode !== 'reset') return;
-    if (recoveryMode) {
-      setVerifiedRecoverySession(true);
+    if (mode !== 'reset') {
+      setCheckingRecovery(false);
       return;
     }
+    if (recoveryMode) {
+      setVerifiedRecoverySession(true);
+      setCheckingRecovery(false);
+      return;
+    }
+    if (recoveryError) {
+      setCheckingRecovery(false);
+      return;
+    }
+    let active = true;
+    setCheckingRecovery(true);
     authService
       .hasActiveRecoverySession()
       .then((hasSession) => {
-        setVerifiedRecoverySession(hasSession);
+        if (active) setVerifiedRecoverySession(hasSession);
       })
-      .catch(() => {});
-  }, [mode, recoveryMode]);
+      .catch(() => {})
+      .finally(() => {
+        if (active) setCheckingRecovery(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [mode, recoveryMode, recoveryError]);
 
   const effectiveRecoveryError =
-    mode === 'reset' && !verifiedRecoverySession && !recoveryError
+    mode === 'reset' && !checkingRecovery && !verifiedRecoverySession && !recoveryError
       ? 'No active password reset link session detected. Enter your email below to receive a fresh reset link.'
       : recoveryError;
 
@@ -109,8 +124,6 @@ export const AuthPageShell: React.FC<AuthPageShellProps> = ({
             <LoginModal
               initialIdentifier={sharedIdentifier}
               infoBanner={infoBanner}
-              needsAdminSetup={needsAdminSetup}
-              onNeedsAdminSetup={setNeedsAdminSetup}
               otpConfigured={otpConfigured}
               supabaseAuthConfigured={supabaseAuthConfigured}
               onSuccess={onSuccess}
@@ -137,7 +150,12 @@ export const AuthPageShell: React.FC<AuthPageShellProps> = ({
             />
           )}
 
-          {(mode === 'forgot' || mode === 'reset') && (
+          {(mode === 'forgot' || mode === 'reset') && checkingRecovery ? (
+            <div className="py-12 text-center space-y-2">
+              <div className="w-8 h-8 border-2 border-blue-800 border-t-transparent rounded-full animate-spin mx-auto" />
+              <p className="text-sm text-slate-600 font-medium">Verifying password reset session...</p>
+            </div>
+          ) : (mode === 'forgot' || mode === 'reset') && (
             <ForgotPassword
               initialIdentifier={sharedIdentifier}
               recoveryMode={mode === 'reset' && verifiedRecoverySession}

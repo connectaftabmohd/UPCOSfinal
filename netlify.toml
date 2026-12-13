@@ -5,6 +5,7 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+  included_files = ["data/db.json"]
 
 [[headers]]
   for = "/ads.txt"

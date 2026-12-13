@@ -40,9 +40,10 @@ import {
   Calendar,
   UserCheck,
   UserX,
-  Copy
+  Copy,
+  BellRing
 } from 'lucide-react';
-import { NewsItem, GovernmentOrder, Department, FAQItem, PageView, Category, AdminUserRecord } from '../types';
+import { NewsItem, GovernmentOrder, Department, FAQItem, PageView, Category, AdminUserRecord, AdminSubscriberRecord } from '../types';
 import { contentStore } from '../data/contentStore';
 import { DEPARTMENTS_DATA } from '../data/mockData';
 import { syncSewayojanJobsToNewsBlog } from '../services/sewayojanSyncService';
@@ -60,7 +61,7 @@ interface AdminCMSProps {
   onOpenSewayojanSync?: () => void;
 }
 
-type AdminTab = 'DASHBOARD' | 'USERS' | 'NEWS' | 'ORDERS' | 'DEPARTMENTS' | 'TICKER' | 'FAQS' | 'BACKUP';
+type AdminTab = 'DASHBOARD' | 'USERS' | 'SUBSCRIBERS' | 'NEWS' | 'ORDERS' | 'DEPARTMENTS' | 'TICKER' | 'FAQS' | 'BACKUP';
 
 export const AdminCMS: React.FC<AdminCMSProps> = ({
   news,
@@ -77,19 +78,17 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
     return authService.isAdminUser();
   });
   const [isVerifyingSession, setIsVerifyingSession] = useState(true);
-  const [needsAdminSetup, setNeedsAdminSetup] = useState(false);
   const [passkeyInput, setPasskeyInput] = useState('');
-  const [confirmPasskeyInput, setConfirmPasskeyInput] = useState('');
   const [authError, setAuthError] = useState('');
 
-  // Validate server session & admin setup status on mount
+  // Validate server session on mount
   React.useEffect(() => {
     let mounted = true;
-    Promise.all([authService.verifyServerSession(), authService.getAdminStatus()])
-      .then(([user, status]) => {
+    authService
+      .verifyServerSession()
+      .then((user) => {
         if (!mounted) return;
         setIsAuthorized(Boolean(user && user.isAdmin));
-        setNeedsAdminSetup(Boolean(status.needsSetup));
         setIsVerifyingSession(false);
       })
       .catch(() => {
@@ -130,6 +129,18 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
   const [usersFilter, setUsersFilter] = useState<'ALL' | 'VERIFIED' | 'UNVERIFIED' | 'SUPABASE' | 'LOCAL'>('ALL');
   const [selectedUserDetail, setSelectedUserDetail] = useState<AdminUserRecord | null>(null);
 
+  // Newsletter Subscribers State
+  const [adminSubscribers, setAdminSubscribers] = useState<AdminSubscriberRecord[]>([]);
+  const [adminSubscribersStats, setAdminSubscribersStats] = useState<{
+    total: number;
+    supabaseCount: number;
+    localCount: number;
+    hasServiceRoleKey: boolean;
+  } | null>(null);
+  const [isLoadingSubscribers, setIsLoadingSubscribers] = useState(false);
+  const [subscribersError, setSubscribersError] = useState('');
+  const [subscribersSearch, setSubscribersSearch] = useState('');
+
   // Active data fallback
   const departments = propDepartments || contentStore.getDepartments();
   const tickerItems = propTickerItems || contentStore.getTickerItems();
@@ -166,9 +177,23 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
     setIsLoadingUsers(false);
   };
 
+  const loadAdminSubscribers = async () => {
+    setIsLoadingSubscribers(true);
+    setSubscribersError('');
+    const res = await authService.getAdminSubscribers();
+    if (res.success) {
+      setAdminSubscribers(res.subscribers || []);
+      if (res.stats) setAdminSubscribersStats(res.stats);
+    } else {
+      setSubscribersError(res.error || 'सब्सक्राइबर ईमेल सूची लोड नहीं हो सकी।');
+    }
+    setIsLoadingSubscribers(false);
+  };
+
   React.useEffect(() => {
     if (isAuthorized) {
       void loadAdminUsers();
+      void loadAdminSubscribers();
     }
   }, [isAuthorized]);
 
@@ -179,6 +204,9 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
     if (isAuthorized && activeTab === 'USERS') {
       void loadAdminUsers();
     }
+    if (isAuthorized && activeTab === 'SUBSCRIBERS') {
+      void loadAdminSubscribers();
+    }
   }, [isAuthorized, activeTab]);
 
   const handleAuthorize = async (e: React.FormEvent) => {
@@ -188,30 +216,13 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
       setAuthError('कृपया पासवर्ड दर्ज करें।');
       return;
     }
-    if (needsAdminSetup) {
-      if (passkeyInput.trim().length < 6) {
-        setAuthError('प्रशासक पासवर्ड कम से कम 6 अक्षरों/अंकों का होना चाहिए।');
-        return;
-      }
-      if (passkeyInput.trim() !== confirmPasskeyInput.trim()) {
-        setAuthError('दोनों पासवर्ड मेल नहीं खाते। कृपया पुनः जांचें।');
-        return;
-      }
-    }
     try {
-      const res = needsAdminSetup
-        ? await authService.setupAdminPassword('admin', passkeyInput)
-        : await authService.loginAdmin('admin', passkeyInput);
+      const res = await authService.loginAdmin('admin', passkeyInput);
       if (res.success && res.user) {
         setIsAuthorized(true);
-        setNeedsAdminSetup(false);
         setPasskeyInput('');
-        setConfirmPasskeyInput('');
         showNotification('प्रशासक पोर्टल में स्वागत है! आप सभी अनुभागों को संपादित कर सकते हैं।');
       } else {
-        if ('needsSetup' in res && res.needsSetup) {
-          setNeedsAdminSetup(true);
-        }
         setAuthError(res.error || 'गलत पासवर्ड! कृपया सही व्यवस्थापक पासवर्ड दर्ज करें।');
       }
     } catch {
@@ -818,6 +829,60 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
   };
 
   // -------------------------------------------------------------
+  // 9. NEWSLETTER SUBSCRIBERS FILTERING, COPY & CSV EXPORT
+  // -------------------------------------------------------------
+  const filteredSubscribers = useMemo(() => {
+    const q = subscribersSearch.trim().toLowerCase();
+    return adminSubscribers.filter((s) => !q || s.email.toLowerCase().includes(q));
+  }, [adminSubscribers, subscribersSearch]);
+
+  const handleDeleteSubscriberRecord = async (sub: AdminSubscriberRecord) => {
+    if (!confirm(`क्या आप सब्सक्राइबर ईमेल "${sub.email}" को सूची से हटाना चाहते हैं?`)) {
+      return;
+    }
+    const res = await authService.deleteAdminSubscriber(sub.email);
+    if (res.success) {
+      setAdminSubscribers((prev) => prev.filter((item) => item.email !== sub.email));
+      setAdminSubscribersStats((prev) =>
+        prev ? { ...prev, total: Math.max(0, prev.total - 1) } : prev
+      );
+      showNotification(`सब्सक्राइबर "${sub.email}" सूची से हटाया गया।`);
+    } else {
+      alert(res.error || 'सब्सक्राइबर हटाने में त्रुटि आई।');
+    }
+  };
+
+  const handleCopyAllSubscriberEmails = () => {
+    if (filteredSubscribers.length === 0) return;
+    const allEmails = filteredSubscribers.map((s) => s.email).join(', ');
+    navigator.clipboard?.writeText(allEmails).then(() => {
+      showNotification(`${filteredSubscribers.length} सब्सक्राइबर ईमेल कॉपी किए गए!`);
+    });
+  };
+
+  const handleExportSubscribersCsv = () => {
+    if (filteredSubscribers.length === 0) return;
+    const escapeCsv = (val: unknown) => {
+      const str = String(val ?? '');
+      const safe = /^[=+\-@]/.test(str) ? `'${str}` : str;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const headers = ['Email', 'Subscribed At', 'Source', 'Record ID'];
+    const rows = filteredSubscribers.map((s) =>
+      [s.email, s.createdAt || '', s.source, s.id].map(escapeCsv).join(',')
+    );
+    const csv = '\uFEFF' + [headers.map(escapeCsv).join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `upcos_newsletter_subscribers_${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showNotification('सभी सब्सक्राइबर ईमेल की CSV फ़ाइल डाउनलोड हो गई!');
+  };
+
+  // -------------------------------------------------------------
   // AUTHENTICATION GUARD SCREEN
   // -------------------------------------------------------------
   if (isVerifyingSession && !isAuthorized) {
@@ -843,9 +908,7 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
               प्रशासनिक पोर्टल (Admin Portal)
             </h2>
             <p className="text-xs text-blue-200/90 mt-1">
-              {needsAdminSetup
-                ? 'प्रथम बार प्रशासक पासवर्ड सेट करें (First-Time Admin Setup)'
-                : 'उत्तर प्रदेश आउटसोर्सिंग सेवा निगम पोर्टल प्रबंधन'}
+              उत्तर प्रदेश आउटसोर्सिंग सेवा निगम पोर्टल प्रबंधन
             </p>
           </div>
 
@@ -853,35 +916,18 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                 <KeyRound className="w-4 h-4 text-blue-700" />
-                <span>
-                  {needsAdminSetup ? 'नया प्रशासक पासवर्ड बनाएं (कम से कम 6 अक्षर)' : 'व्यवस्थापक पासवर्ड (Admin Password)'}
-                </span>
+                <span>व्यवस्थापक पासवर्ड (Admin Password)</span>
               </label>
               <input
                 type="password"
                 value={passkeyInput}
                 onChange={(e) => setPasskeyInput(e.target.value)}
-                placeholder={needsAdminSetup ? 'नया सुरक्षित पासवर्ड दर्ज करें' : 'प्रशासक पासवर्ड दर्ज करें'}
+                autoComplete="current-password"
+                placeholder="प्रशासक पासवर्ड दर्ज करें"
                 className="w-full px-4 py-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-900 focus:outline-hidden font-mono tracking-widest text-center"
                 autoFocus
               />
             </div>
-
-            {needsAdminSetup && (
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>पासवर्ड की पुष्टि करें</span>
-                </label>
-                <input
-                  type="password"
-                  value={confirmPasskeyInput}
-                  onChange={(e) => setConfirmPasskeyInput(e.target.value)}
-                  placeholder="वही पासवर्ड दोबारा दर्ज करें"
-                  className="w-full px-4 py-3 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-900 focus:outline-hidden font-mono tracking-widest text-center"
-                />
-              </div>
-            )}
 
             {authError && (
               <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-medium flex items-center gap-2">
@@ -895,7 +941,7 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
               className="w-full py-3 px-4 bg-blue-900 hover:bg-blue-800 active:bg-blue-950 text-white font-bold text-sm rounded-xl transition shadow-md cursor-pointer flex items-center justify-center gap-2"
             >
               <ShieldCheck className="w-4 h-4 text-amber-400" />
-              <span>{needsAdminSetup ? 'पासवर्ड सेट करें व प्रवेश करें' : 'प्रशासनिक पोर्टल में प्रवेश करें'}</span>
+              <span>प्रशासनिक पोर्टल में प्रवेश करें</span>
             </button>
 
             <div className="pt-2 text-center">
@@ -1032,6 +1078,18 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
           </button>
 
           <button
+            onClick={() => setActiveTab('SUBSCRIBERS')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm transition shrink-0 cursor-pointer shadow-2xs ${
+              activeTab === 'SUBSCRIBERS'
+                ? 'bg-blue-900 text-white shadow-sm'
+                : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
+            }`}
+          >
+            <BellRing className="w-4 h-4" />
+            <span>सब्सक्राइबर ईमेल ({adminSubscribersStats?.total ?? adminSubscribers.length})</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab('NEWS')}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm transition shrink-0 cursor-pointer shadow-2xs ${
               activeTab === 'NEWS'
@@ -1110,7 +1168,7 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
         {activeTab === 'DASHBOARD' && (
           <div className="space-y-6">
             {/* Quick KPI Stat Cards */}
-            <div className="grid grid-cols-2 md:grid-cols-6 gap-3 sm:gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-3 sm:gap-4">
               <div 
                 onClick={() => setActiveTab('USERS')}
                 className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-teal-500 hover:shadow-md transition cursor-pointer"
@@ -1122,6 +1180,19 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
                   {adminUsersStats?.total ?? adminUsers.length}
                 </div>
                 <div className="text-xs text-slate-500 font-bold">पंजीकृत यूज़र्स</div>
+              </div>
+
+              <div 
+                onClick={() => setActiveTab('SUBSCRIBERS')}
+                className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs hover:border-rose-500 hover:shadow-md transition cursor-pointer"
+              >
+                <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center mb-2">
+                  <BellRing className="w-5 h-5" />
+                </div>
+                <div className="text-2xl sm:text-3xl font-black text-slate-900">
+                  {adminSubscribersStats?.total ?? adminSubscribers.length}
+                </div>
+                <div className="text-xs text-slate-500 font-bold">सब्सक्राइबर ईमेल</div>
               </div>
 
               <div 
@@ -1187,7 +1258,7 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
                 <span>त्वरित प्रशासनिक क्रियाएं (Quick Launchpad)</span>
               </h2>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
                 <button
                   onClick={() => setActiveTab('USERS')}
                   className="p-3.5 rounded-xl border border-slate-200 hover:border-teal-700 hover:bg-teal-50/50 transition text-left cursor-pointer group"
@@ -1197,6 +1268,17 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
                     <Users className="w-4 h-4 text-teal-700" />
                   </div>
                   <p className="text-xs text-slate-500 mt-1">साइन-अप सदस्य, ईमेल, मोबाइल व लॉगिन समय देखें</p>
+                </button>
+
+                <button
+                  onClick={() => setActiveTab('SUBSCRIBERS')}
+                  className="p-3.5 rounded-xl border border-slate-200 hover:border-rose-700 hover:bg-rose-50/50 transition text-left cursor-pointer group"
+                >
+                  <div className="font-bold text-sm text-slate-900 group-hover:text-rose-800 flex items-center justify-between">
+                    <span>सब्सक्राइबर ईमेल</span>
+                    <BellRing className="w-4 h-4 text-rose-700" />
+                  </div>
+                  <p className="text-xs text-slate-500 mt-1">न्यूज़लेटर के सभी सब्सक्राइबर ईमेल देखें व एक्सपोर्ट करें</p>
                 </button>
 
                 <button
@@ -1680,6 +1762,180 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
                     ))}
                   </div>
                 </>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* TAB 2B: NEWSLETTER SUBSCRIBER EMAILS */}
+        {/* ========================================================================= */}
+        {activeTab === 'SUBSCRIBERS' && (
+          <div className="space-y-5">
+            {/* Summary Metrics */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+                <div className="text-xs font-bold text-slate-500">कुल न्यूज़लेटर सब्सक्राइबर</div>
+                <div className="text-2xl font-black text-slate-900 mt-1">
+                  {adminSubscribersStats?.total ?? adminSubscribers.length}
+                </div>
+              </div>
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+                <div className="text-xs font-bold text-slate-500">Supabase में सुरक्षित</div>
+                <div className="text-2xl font-black text-indigo-700 mt-1">
+                  {adminSubscribersStats?.supabaseCount ??
+                    adminSubscribers.filter((s) => s.source === 'supabase' || s.source === 'synced').length}
+                </div>
+              </div>
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
+                <div className="text-xs font-bold text-slate-500">स्थानीय डेटाबेस (Local DB)</div>
+                <div className="text-2xl font-black text-emerald-700 mt-1">
+                  {adminSubscribersStats?.localCount ??
+                    adminSubscribers.filter((s) => s.source === 'local' || s.source === 'synced').length}
+                </div>
+              </div>
+            </div>
+
+            {adminSubscribersStats && !adminSubscribersStats.hasServiceRoleKey && (
+              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 mt-0.5" />
+                <div>
+                  <span className="font-bold">नोट:</span> Supabase के सभी न्यूज़लेटर सब्सक्राइबर पढ़ने के लिए सर्वर एनवायरनमेंट में{' '}
+                  <code className="font-mono bg-white px-1 rounded">SUPABASE_SERVICE_ROLE_KEY</code> सेट होना आवश्यक है।
+                </div>
+              </div>
+            )}
+
+            {/* Action & Search Bar */}
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+              <div className="relative flex-1 md:max-w-sm">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={subscribersSearch}
+                  onChange={(e) => setSubscribersSearch(e.target.value)}
+                  placeholder="सब्सक्राइबर ईमेल खोजें..."
+                  className="w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-blue-900 focus:outline-hidden"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void loadAdminSubscribers()}
+                  disabled={isLoadingSubscribers}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700 cursor-pointer disabled:opacity-60"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isLoadingSubscribers ? 'animate-spin' : ''}`} />
+                  <span>रिफ्रेश करें</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyAllSubscriberEmails}
+                  disabled={filteredSubscribers.length === 0}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>सभी ईमेल कॉपी करें</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportSubscribersCsv}
+                  disabled={filteredSubscribers.length === 0}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>CSV एक्सपोर्ट</span>
+                </button>
+              </div>
+            </div>
+
+            {subscribersError && (
+              <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 font-semibold flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{subscribersError}</span>
+              </div>
+            )}
+
+            {/* Subscribers List */}
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+              {isLoadingSubscribers && adminSubscribers.length === 0 ? (
+                <div className="p-10 text-center text-slate-500 text-xs space-y-2">
+                  <RefreshCw className="w-6 h-6 animate-spin text-blue-900 mx-auto" />
+                  <p className="font-bold">सब्सक्राइबर ईमेल सूची लोड हो रही है...</p>
+                </div>
+              ) : filteredSubscribers.length === 0 ? (
+                <div className="p-10 text-center text-slate-500 text-xs space-y-2">
+                  <Mail className="w-8 h-8 text-slate-300 mx-auto" />
+                  <p className="font-bold text-slate-700">अभी कोई न्यूज़लेटर सब्सक्राइबर ईमेल उपलब्ध नहीं है</p>
+                  <p className="text-slate-400">
+                    जब कोई पाठक वेबसाइट के फुटर न्यूज़लेटर बॉक्स में ईमेल दर्ज करेगा, तो वह यहाँ स्वतः दिखाई देगा।
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-black text-slate-600 uppercase tracking-wider">
+                        <th className="py-3 px-4">#</th>
+                        <th className="py-3 px-4">सब्सक्राइबर ईमेल (Subscriber Email)</th>
+                        <th className="py-3 px-4">सदस्यता तिथि (Subscribed On)</th>
+                        <th className="py-3 px-4">डेटाबेस स्रोत</th>
+                        <th className="py-3 px-4 text-right">क्रियाएं</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-xs">
+                      {filteredSubscribers.map((sub, idx) => (
+                        <tr key={sub.email} className="hover:bg-slate-50/70 transition">
+                          <td className="py-3 px-4 text-slate-400 font-mono">{idx + 1}</td>
+                          <td className="py-3 px-4">
+                            <div className="flex items-center gap-2 font-mono font-semibold text-slate-900">
+                              <Mail className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                              <span>{sub.email}</span>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-slate-600">
+                            <div className="flex items-center gap-1.5">
+                              <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <span>{formatUserTimestamp(sub.createdAt)}</span>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                                sub.source === 'synced' || sub.source === 'supabase'
+                                  ? 'bg-indigo-100 text-indigo-800'
+                                  : 'bg-slate-100 text-slate-700'
+                              }`}
+                            >
+                              {sub.source}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleCopyIdentifier(sub.email, 'सब्सक्राइबर ईमेल')}
+                                className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+                                title="ईमेल कॉपी करें"
+                              >
+                                <Copy className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteSubscriberRecord(sub)}
+                                className="p-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 cursor-pointer"
+                                title="हटाएं"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
           </div>
