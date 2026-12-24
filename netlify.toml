@@ -8,13 +8,6 @@
   included_files = ["data/db.json"]
 
 [[headers]]
-  for = "/ads.txt"
-  [headers.values]
-    Content-Type = "text/plain; charset=utf-8"
-    Access-Control-Allow-Origin = "*"
-    Cache-Control = "public, max-age=3600"
-
-[[headers]]
   for = "/sitemap.xml"
   [headers.values]
     Content-Type = "application/xml; charset=utf-8"
@@ -117,18 +110,6 @@
 [[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/api/:splat"
-  status = 200
-  force = true
-
-[[redirects]]
-  from = "/ads.txt"
-  to = "/ads.txt"
-  status = 200
-  force = true
-
-[[redirects]]
-  from = "/app-ads.txt"
-  to = "/ads.txt"
   status = 200
   force = true
 

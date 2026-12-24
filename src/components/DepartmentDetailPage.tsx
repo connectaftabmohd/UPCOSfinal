@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Department, NewsItem, GovernmentOrder, PageView } from '../types';
 import { NewsThumbnail } from './NewsThumbnail';
+import { AdsterraNative } from './ads';
 
 interface DepartmentDetailPageProps {
   department: Department;
@@ -90,6 +91,11 @@ export const DepartmentDetailPage: React.FC<DepartmentDetailPageProps> = ({
               </p>
             </div>
           </div>
+        </div>
+
+        {/* Native Banner between Department overview and listings */}
+        <div className="mb-8">
+          <AdsterraNative placement="jobListings" lazy={true} />
         </div>
 
         {/* 2 Tabs/Columns: Department News & Department Government Orders */}

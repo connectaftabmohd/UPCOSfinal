@@ -82,14 +82,6 @@ async function startServer() {
     res.type("text/html").send("google-site-verification: google871fcd09be8827f9.html\n");
   });
 
-  // Google AdSense ads.txt Endpoint
-  app.get(["/ads.txt", "/ads.txt/", "/app-ads.txt"], (_req, res) => {
-    res.setHeader("Content-Type", "text/plain; charset=utf-8");
-    res.setHeader("Cache-Control", "public, max-age=3600");
-    res.setHeader("Access-Control-Allow-Origin", "*");
-    res.send("google.com, pub-1591506487952599, DIRECT, f08c47fec0942fa0\n");
-  });
-
   // Ensure API responses are never indexed by search engines
   app.use("/api", (_req, res, next) => {
     res.setHeader("X-Robots-Tag", "noindex, nofollow");
@@ -275,7 +267,7 @@ async function startServer() {
       "/privacy-policy": {
         title: "गोपनीयता नीति (Privacy Policy) – UPCOS",
         description:
-          "डेटा गोपनीयता, कुकीज, Google AdSense अनुपालन एवं उपयोगकर्ता अधिकारों का संपूर्ण विवरण।",
+          "डेटा गोपनीयता, कुकीज एवं उपयोगकर्ता अधिकारों का संपूर्ण विवरण।",
         label: "गोपनीयता नीति (Privacy Policy)"
       },
       "/disclaimer": {
@@ -317,7 +309,7 @@ async function startServer() {
       "/advertise": {
         title: "विज्ञापन नीति (Advertise With Us) – UPCOS",
         description:
-          "कर्मचारी हितैषी विज्ञापन दिशानिर्देश एवं Google AdSense अनुपालन नीति।",
+          "कर्मचारी हितैषी एवं नैतिक विज्ञापन दिशानिर्देश।",
         label: "विज्ञापन नीति (Advertise)"
       },
       "/sitemap": {
@@ -577,7 +569,7 @@ async function startServer() {
       }
       const accept = req.headers.accept || "";
       const ua = req.headers["user-agent"] || "";
-      const isSocialBot = /WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|LinkedInBot|Slackbot|Discordbot|Pinterest|Googlebot|bingbot|Mediapartners-Google/i.test(ua);
+      const isSocialBot = /WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|LinkedInBot|Slackbot|Discordbot|Pinterest|Googlebot|bingbot/i.test(ua);
       if (!accept.includes("text/html") && !isSocialBot) {
         return next();
       }

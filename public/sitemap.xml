@@ -2,13 +2,13 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://upcos.netlify.app/</loc>
-    <lastmod>2026-12-13</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/news</loc>
-    <lastmod>2026-12-13</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.95</priority>
   </url>
@@ -101,6 +101,12 @@
     <lastmod>2026-12-12</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.60</priority>
+  </url>
+  <url>
+    <loc>https://upcos.netlify.app/news/cm-kamal-yojana-portal-v7-ekyc-online-registration-2026</loc>
+    <lastmod>2026-12-24</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.90</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/news/cm-kamal-yojana-2026-online-registration</loc>

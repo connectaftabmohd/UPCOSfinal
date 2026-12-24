@@ -48,6 +48,7 @@ import { contentStore } from '../data/contentStore';
 import { DEPARTMENTS_DATA } from '../data/mockData';
 import { syncSewayojanJobsToNewsBlog } from '../services/sewayojanSyncService';
 import { authService } from '../services/authService';
+import { AdsterraAdminPanel } from './ads';
 
 interface AdminCMSProps {
   news: NewsItem[];
@@ -61,7 +62,7 @@ interface AdminCMSProps {
   onOpenSewayojanSync?: () => void;
 }
 
-type AdminTab = 'DASHBOARD' | 'USERS' | 'SUBSCRIBERS' | 'NEWS' | 'ORDERS' | 'DEPARTMENTS' | 'TICKER' | 'FAQS' | 'BACKUP';
+type AdminTab = 'DASHBOARD' | 'USERS' | 'SUBSCRIBERS' | 'NEWS' | 'ORDERS' | 'DEPARTMENTS' | 'TICKER' | 'FAQS' | 'ADS' | 'BACKUP';
 
 export const AdminCMS: React.FC<AdminCMSProps> = ({
   news,
@@ -1147,6 +1148,18 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
           >
             <HelpCircle className="w-4 h-4" />
             <span>कर्मचारी FAQs ({faqs.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('ADS')}
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm transition shrink-0 cursor-pointer shadow-2xs ${
+              activeTab === 'ADS'
+                ? 'bg-blue-900 text-white shadow-sm'
+                : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
+            }`}
+          >
+            <SlidersHorizontal className="w-4 h-4" />
+            <span>विज्ञापन प्रबंधन (Ads)</span>
           </button>
 
           <button
@@ -2812,6 +2825,13 @@ export const AdminCMS: React.FC<AdminCMSProps> = ({
               ))}
             </div>
           </div>
+        )}
+
+        {/* ========================================================================= */}
+        {/* TAB: ADVERTISEMENT MANAGEMENT (ADSTERRA) */}
+        {/* ========================================================================= */}
+        {activeTab === 'ADS' && (
+          <AdsterraAdminPanel onNotify={showNotification} />
         )}
 
         {/* ========================================================================= */}

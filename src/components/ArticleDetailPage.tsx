@@ -22,10 +22,10 @@ import {
 } from 'lucide-react';
 import { NewsItem, GovernmentOrder, PageView } from '../types';
 import { NewsSidebar } from './NewsSidebar';
-import { AdPlacement } from './AdPlacement';
 import { useLanguage } from '../context/LanguageContext';
 import { getCanonicalUrl } from '../utils/seo';
 import { NewsThumbnail } from './NewsThumbnail';
+import { AdsterraNative, AdsterraBanner } from './ads';
 
 interface ArticleDetailPageProps {
   article: NewsItem;
@@ -573,11 +573,6 @@ export const ArticleDetailPage: React.FC<ArticleDetailPageProps> = ({
               </div>
             )}
 
-            {/* Google AdSense Compliant In-Article Slot */}
-            <div className="my-6">
-              <AdPlacement slotType="in-article" />
-            </div>
-
             {/* Structured Content & Rich Tabular Presentation */}
             <div className="space-y-6 text-sm sm:text-base text-slate-700 leading-relaxed mb-8">
               {contentBlocks.map((block, bIdx) => {
@@ -724,10 +719,38 @@ export const ArticleDetailPage: React.FC<ArticleDetailPageProps> = ({
                   );
                 }
 
+                const firstIntroParagraphIdx = contentBlocks.findIndex(
+                  (blk) => blk.type === 'paragraph'
+                );
+                const halfIndex = Math.floor(contentBlocks.length / 2);
+                const firstMidParagraphIdx =
+                  contentBlocks.length >= 6
+                    ? contentBlocks.findIndex(
+                        (blk, idx) =>
+                          idx >= halfIndex &&
+                          idx !== firstIntroParagraphIdx &&
+                          blk.type === 'paragraph'
+                      )
+                    : -1;
+                const showNativeAfter = bIdx === firstIntroParagraphIdx;
+                const showMidBannerAfter = bIdx === firstMidParagraphIdx && bIdx !== firstIntroParagraphIdx;
+
                 return (
-                  <p key={bIdx} className="leading-relaxed whitespace-pre-line">
-                    {renderFormattedInline(block.content || '')}
-                  </p>
+                  <React.Fragment key={bIdx}>
+                    <p className="leading-relaxed whitespace-pre-line">
+                      {renderFormattedInline(block.content || '')}
+                    </p>
+                    {showNativeAfter && (
+                      <div className="my-6">
+                        <AdsterraNative placement="articles" lazy={false} />
+                      </div>
+                    )}
+                    {showMidBannerAfter && (
+                      <div className="my-6 flex justify-center">
+                        <AdsterraBanner unitId="banner300x250" placement="articles" lazy={true} />
+                      </div>
+                    )}
+                  </React.Fragment>
                 );
               })}
             </div>
@@ -777,9 +800,9 @@ export const ArticleDetailPage: React.FC<ArticleDetailPageProps> = ({
               </div>
             )}
 
-            {/* Google AdSense Compliant Banner Slot */}
-            <div className="mb-8">
-              <AdPlacement slotType="bottom-banner" />
+            {/* Article End Banner Placement */}
+            <div className="mb-8 flex justify-center">
+              <AdsterraBanner unitId="banner300x250" placement="articles" lazy={true} />
             </div>
 
             {/* Related Articles Section ("यह भी पढ़ें") */}

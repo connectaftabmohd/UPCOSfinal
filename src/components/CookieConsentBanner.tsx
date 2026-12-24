@@ -63,13 +63,13 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({ onNavi
             <div className="flex items-center gap-1.5 font-bold text-white text-xs sm:text-sm">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
               <span>
-                {isEnglish ? 'Cookie & AdSense Privacy Notice' : 'कुकीज़ एवं गोपनीयता सूचना (Cookie Notice)'}
+                {isEnglish ? 'Cookie & Privacy Notice' : 'कुकीज़ एवं गोपनीयता सूचना (Cookie Notice)'}
               </span>
             </div>
             <p>
               {isEnglish ? (
                 <>
-                  UPCOS uses essential cookies for smooth navigation and Google AdSense third-party cookies to display relevant, non-intrusive information. Review our{' '}
+                  UPCOS uses essential cookies and local storage to keep your language preferences and navigation smooth. Review our{' '}
                   <a
                     href="/privacy-policy"
                     onClick={(e) => {
@@ -84,7 +84,7 @@ export const CookieConsentBanner: React.FC<CookieConsentBannerProps> = ({ onNavi
                 </>
               ) : (
                 <>
-                  UPCOS बेहतर उपयोगकर्ता अनुभव व Google AdSense के माध्यम से प्रासंगिक विज्ञापन दिखाने हेतु मानक कुकीज़ का उपयोग करता है। अधिक जानकारी के लिए हमारी{' '}
+                  UPCOS बेहतर उपयोगकर्ता अनुभव व भाषा वरीयता सुरक्षित रखने हेतु मानक कुकीज़ और लोकल स्टोरेज का उपयोग करता है। अधिक जानकारी के लिए हमारी{' '}
                   <a
                     href="/privacy-policy"
                     onClick={(e) => {

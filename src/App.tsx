@@ -30,8 +30,15 @@ import { EmployeeHubSection } from './components/EmployeeHubSection';
 import { SourceReferenceBox } from './components/SourceReferenceBox';
 import { Footer } from './components/Footer';
 import { MobileBottomNav } from './components/MobileBottomNav';
-import { AdPlacement } from './components/AdPlacement';
 import { CookieConsentBanner } from './components/CookieConsentBanner';
+import {
+  AdsterraManager,
+  AdsterraHeaderBanner,
+  AdsterraNative,
+  AdsterraBanner,
+  AdsterraSocialBar,
+  AdsterraPopunder,
+} from './components/ads';
 
 // Pages & Modals (Lazy-loaded to reduce initial main-thread parse/TBT)
 const SearchModal = lazy(() => import('./components/SearchModal').then((m) => ({ default: m.SearchModal })));
@@ -1094,7 +1101,7 @@ function MainApp() {
     } else if (p === '/privacy-policy') {
       updatePageSEO({
         title: isEn ? 'Privacy Policy – Data & Cookie Standards – UPCOS' : 'गोपनीयता नीति (Privacy Policy) – UPCOS',
-        description: 'डेटा गोपनीयता, कुकीज, Google AdSense अनुपालन एवं उपयोगकर्ता अधिकारों का संपूर्ण विवरण।',
+        description: 'डेटा गोपनीयता, कुकीज एवं उपयोगकर्ता अधिकारों का संपूर्ण विवरण।',
         canonicalUrl: getCanonicalUrl('/privacy-policy'),
         structuredData: { '@context': 'https://schema.org', ...makeBreadcrumbs('Privacy Policy', '/privacy-policy') }
       });
@@ -1143,7 +1150,7 @@ function MainApp() {
     } else if (p === '/advertise') {
       updatePageSEO({
         title: isEn ? 'Advertise With Us – Ethical Ads Policy – UPCOS' : 'विज्ञापन नीति (Advertise With Us) – UPCOS',
-        description: 'कर्मचारी हितैषी विज्ञापन दिशानिर्देश एवं Google AdSense अनुपालन नीति।',
+        description: 'कर्मचारी हितैषी एवं नैतिक विज्ञापन दिशानिर्देश।',
         canonicalUrl: getCanonicalUrl('/advertise'),
         structuredData: { '@context': 'https://schema.org', ...makeBreadcrumbs('Advertise', '/advertise') }
       });
@@ -1219,27 +1226,16 @@ function MainApp() {
     [news]
   );
 
-  const isAdEligible = useMemo(() => {
-    const p = location.pathname.replace(/\/+$/, '') || '/';
-    if (p === '/' || p === '/news' || p === '/shasanadesh' || p === '/departments' || p === '/employee-hub' || p === '/employee-community') {
-      return true;
-    }
-    if (p.startsWith('/news/')) {
-      const slug = p.replace('/news/', '');
-      return news.some((n) => n.slug === slug || n.id === slug);
-    }
-    if (p.startsWith('/shasanadesh/')) {
-      const slug = p.replace('/shasanadesh/', '');
-      return orders.some((o) => o.slug === slug || o.id === slug || o.orderNumber === slug);
-    }
-    if (p.startsWith('/departments/')) {
-      const id = p.replace('/departments/', '');
-      return departments.some((d) => d.id === id);
-    }
-    return false;
-  }, [location.pathname, news, orders, departments]);
-
   return (
+    <AdsterraManager
+      currentPathname={location.pathname}
+      globalAds={
+        <>
+          <AdsterraSocialBar />
+          <AdsterraPopunder />
+        </>
+      }
+    >
     <div className="w-full min-h-screen flex flex-col bg-slate-100/60 font-['Noto_Sans_Devanagari','Plus_Jakarta_Sans',sans-serif] text-slate-900 selection:bg-amber-200 selection:text-slate-900 overflow-x-hidden">
       {/* 1. Urgent Notice / Breaking News Ticker */}
       <BreakingNewsTicker
@@ -1277,12 +1273,8 @@ function MainApp() {
         }}
       />
 
-      {/* Google AdSense Top Leaderboard Slot (Only on verified editorial pages when real slot configured) */}
-      {isAdEligible && (
-        <div className="w-full max-w-7xl mx-auto px-4 pt-3 pb-1">
-          <AdPlacement slotType="top-leaderboard" />
-        </div>
-      )}
+      {/* Responsive Adsterra Header Banner (728x90 Desktop / 320x50 Mobile) */}
+      <AdsterraHeaderBanner />
 
       {/* Main Content Area - React Router Switch */}
       <main className="w-full flex-1 overflow-x-hidden">
@@ -1313,8 +1305,9 @@ function MainApp() {
                   onNavigate={handleNavigate}
                 />
 
-                <div className="w-full max-w-7xl mx-auto px-4 py-4">
-                  <AdPlacement slotType="between-sections" />
+                {/* Homepage Native Banner below intro/hero section */}
+                <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4">
+                  <AdsterraNative placement="homepage" lazy={true} />
                 </div>
 
                 <DepartmentsSection
@@ -1322,6 +1315,11 @@ function MainApp() {
                   departments={departments}
                   showAll={false}
                 />
+
+                {/* Homepage 300x250 Banner between major content sections */}
+                <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 flex justify-center">
+                  <AdsterraBanner unitId="banner300x250" placement="homepage" lazy={true} />
+                </div>
 
                 <EmployeeHubSection
                   onNavigate={handleNavigate}
@@ -1725,6 +1723,7 @@ function MainApp() {
 
       <CookieConsentBanner onNavigate={handleNavigate} />
     </div>
+    </AdsterraManager>
   );
 }
 

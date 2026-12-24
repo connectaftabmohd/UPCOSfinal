@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { NewsItem, PageView } from '../types';
 import { NewsThumbnail } from './NewsThumbnail';
+import { AdsterraNative, AdsterraBanner } from './ads';
 
 interface NewsListPageProps {
   news: NewsItem[];
@@ -140,75 +141,159 @@ export const NewsListPage: React.FC<NewsListPageProps> = ({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-            {paginatedItems.map((item) => (
-              <article
-                key={item.id}
-                className="bg-white rounded-xl border border-slate-200/90 shadow-2xs hover:shadow-md transition-all duration-300 overflow-hidden flex flex-col group"
-              >
-                <NewsThumbnail
-                  src={item.featuredImage}
-                  alt={item.title}
-                  containerClassName="relative overflow-hidden aspect-16/10 bg-slate-100 cursor-pointer"
-                  portraitContainerClassName="relative overflow-hidden aspect-16/10 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 flex items-center justify-center p-1.5 cursor-pointer"
-                  onClick={() => onNavigate({ type: 'news-detail', id: item.id })}
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-6">
+              {paginatedItems.slice(0, 3).map((item) => (
+                <article
+                  key={item.id}
+                  className="bg-white rounded-xl border border-slate-200/90 shadow-2xs hover:shadow-md transition-all duration-300 overflow-hidden flex flex-col group"
                 >
-                  <div className="absolute top-3 left-3">
-                    <span className="bg-blue-900/90 backdrop-blur-xs text-white text-[11px] font-bold px-2.5 py-0.5 rounded shadow-2xs">
-                      {item.category}
-                    </span>
-                  </div>
-                </NewsThumbnail>
-
-                <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 mb-2">
-                      <span className="truncate max-w-[170px] font-medium text-slate-600">
-                        {item.department}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Calendar className="w-3 h-3 text-slate-400" />
-                        {item.publicationDate}
+                  <NewsThumbnail
+                    src={item.featuredImage}
+                    alt={item.title}
+                    containerClassName="relative overflow-hidden aspect-16/10 bg-slate-100 cursor-pointer"
+                    portraitContainerClassName="relative overflow-hidden aspect-16/10 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 flex items-center justify-center p-1.5 cursor-pointer"
+                    onClick={() => onNavigate({ type: 'news-detail', id: item.id })}
+                  >
+                    <div className="absolute top-3 left-3">
+                      <span className="bg-blue-900/90 backdrop-blur-xs text-white text-[11px] font-bold px-2.5 py-0.5 rounded shadow-2xs">
+                        {item.category}
                       </span>
                     </div>
+                  </NewsThumbnail>
 
-                    <h2 className="text-base font-bold text-slate-900 group-hover:text-blue-800 transition line-clamp-2 leading-snug mb-2">
+                  <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between text-[11px] text-slate-500 mb-2">
+                        <span className="truncate max-w-[170px] font-medium text-slate-600">
+                          {item.department}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Calendar className="w-3 h-3 text-slate-400" />
+                          {item.publicationDate}
+                        </span>
+                      </div>
+
+                      <h2 className="text-base font-bold text-slate-900 group-hover:text-blue-800 transition line-clamp-2 leading-snug mb-2">
+                        <a
+                          href={`/news/${item.slug}`}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            onNavigate({ type: 'news-detail', id: item.id });
+                          }}
+                        >
+                          {item.title}
+                        </a>
+                      </h2>
+
+                      <p className="text-xs sm:text-sm text-slate-600 line-clamp-2 leading-relaxed mb-4">
+                        {item.shortDescription}
+                      </p>
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                      <span className="text-[11px] text-slate-400 font-medium">
+                        {item.readTime}
+                      </span>
                       <a
                         href={`/news/${item.slug}`}
                         onClick={(e) => {
                           e.preventDefault();
                           onNavigate({ type: 'news-detail', id: item.id });
                         }}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:text-blue-900 cursor-pointer"
                       >
-                        {item.title}
+                        <span>विस्तार से पढ़ें</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
                       </a>
-                    </h2>
-
-                    <p className="text-xs sm:text-sm text-slate-600 line-clamp-2 leading-relaxed mb-4">
-                      {item.shortDescription}
-                    </p>
+                    </div>
                   </div>
+                </article>
+              ))}
+            </div>
 
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                    <span className="text-[11px] text-slate-400 font-medium">
-                      {item.readTime}
-                    </span>
-                    <a
-                      href={`/news/${item.slug}`}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        onNavigate({ type: 'news-detail', id: item.id });
-                      }}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:text-blue-900 cursor-pointer"
+            {/* Native Banner placed cleanly between listing sections */}
+            <div className="my-6">
+              <AdsterraNative placement="jobListings" lazy={true} />
+            </div>
+
+            {paginatedItems.length > 3 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+                {paginatedItems.slice(3).map((item) => (
+                  <article
+                    key={item.id}
+                    className="bg-white rounded-xl border border-slate-200/90 shadow-2xs hover:shadow-md transition-all duration-300 overflow-hidden flex flex-col group"
+                  >
+                    <NewsThumbnail
+                      src={item.featuredImage}
+                      alt={item.title}
+                      containerClassName="relative overflow-hidden aspect-16/10 bg-slate-100 cursor-pointer"
+                      portraitContainerClassName="relative overflow-hidden aspect-16/10 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 flex items-center justify-center p-1.5 cursor-pointer"
+                      onClick={() => onNavigate({ type: 'news-detail', id: item.id })}
                     >
-                      <span>विस्तार से पढ़ें</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
+                      <div className="absolute top-3 left-3">
+                        <span className="bg-blue-900/90 backdrop-blur-xs text-white text-[11px] font-bold px-2.5 py-0.5 rounded shadow-2xs">
+                          {item.category}
+                        </span>
+                      </div>
+                    </NewsThumbnail>
+
+                    <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between">
+                      <div>
+                        <div className="flex items-center justify-between text-[11px] text-slate-500 mb-2">
+                          <span className="truncate max-w-[170px] font-medium text-slate-600">
+                            {item.department}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Calendar className="w-3 h-3 text-slate-400" />
+                            {item.publicationDate}
+                          </span>
+                        </div>
+
+                        <h2 className="text-base font-bold text-slate-900 group-hover:text-blue-800 transition line-clamp-2 leading-snug mb-2">
+                          <a
+                            href={`/news/${item.slug}`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              onNavigate({ type: 'news-detail', id: item.id });
+                            }}
+                          >
+                            {item.title}
+                          </a>
+                        </h2>
+
+                        <p className="text-xs sm:text-sm text-slate-600 line-clamp-2 leading-relaxed mb-4">
+                          {item.shortDescription}
+                        </p>
+                      </div>
+
+                      <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                        <span className="text-[11px] text-slate-400 font-medium">
+                          {item.readTime}
+                        </span>
+                        <a
+                          href={`/news/${item.slug}`}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            onNavigate({ type: 'news-detail', id: item.id });
+                          }}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:text-blue-900 cursor-pointer"
+                        >
+                          <span>विस्तार से पढ़ें</span>
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+
+            {/* 300x250 Banner after listings, above pagination */}
+            <div className="my-6 flex justify-center">
+              <AdsterraBanner unitId="banner300x250" placement="jobListings" lazy={true} />
+            </div>
+          </>
         )}
 
         {/* Pagination */}

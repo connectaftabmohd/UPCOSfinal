@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { TrendingUp, FileText, ChevronRight, Sparkles, ExternalLink } from 'lucide-react';
 import { NewsItem, GovernmentOrder, PageView } from '../types';
-import { AdPlacement } from './AdPlacement';
+import { ADSTERRA_UNITS, AdsterraBanner } from './ads';
 
 interface NewsSidebarProps {
   latestNews: NewsItem[];
@@ -159,8 +159,20 @@ export const NewsSidebar: React.FC<NewsSidebarProps> = ({
         </div>
       </div>
 
-      {/* Compliant AdSense Sidebar Slot */}
-      <AdPlacement slotType="sidebar" />
+      {/* Desktop-only Adsterra Sidebar Placement (never forces sidebar ad on mobile) */}
+      <div className="hidden lg:flex justify-center">
+        <AdsterraBanner
+          unitId={
+            ADSTERRA_UNITS.banner160x600.hasCode
+              ? 'banner160x600'
+              : ADSTERRA_UNITS.banner160x300.hasCode
+                ? 'banner160x300'
+                : 'banner300x250'
+          }
+          placement="sidebar"
+          lazy={true}
+        />
+      </div>
 
       {/* UPCOS Reference Callout */}
       <div className="bg-slate-900 text-white rounded-2xl p-5 shadow-xs text-xs space-y-2.5">

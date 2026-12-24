@@ -1,6 +1,4 @@
 /api/*                        /.netlify/functions/api/:splat 200
-/ads.txt                      /ads.txt                       200!
-/app-ads.txt                  /ads.txt                       200!
 /sitemap.xml                  /sitemap.xml                   200!
 /news-sitemap.xml             /news-sitemap.xml              200!
 /robots.txt                   /robots.txt                    200!

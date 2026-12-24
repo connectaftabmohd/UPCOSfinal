@@ -353,7 +353,7 @@ export const StaticPages: React.FC<StaticPageProps> = ({ type, onNavigate }) => 
                   गोपनीयता नीति (Privacy Policy)
                 </h1>
                 <p className="text-xs text-slate-500 font-medium">
-                  पारदर्शिता, डेटा सुरक्षा एवं Google AdSense अनुपालन • अंतिम अद्यतन: 03 दिसम्बर 2026
+                  पारदर्शिता एवं डेटा सुरक्षा • अंतिम अद्यतन: 24 दिसम्बर 2026
                 </p>
               </div>
             </div>
@@ -371,17 +371,14 @@ export const StaticPages: React.FC<StaticPageProps> = ({ type, onNavigate }) => 
               </p>
 
               <h2 className="text-base sm:text-lg font-bold text-slate-900">
-                2. कुकीज़ श्रेणियां एवं विज्ञापन नीति (Google AdSense & Advertising Cookies)
+                2. कुकीज़ एवं लोकल स्टोरेज (Cookies &amp; Local Storage)
               </h2>
               <p>
-                यह वेबसाइट निःशुल्क सूचना सेवाओं के संचालन एवं मुद्रीकरण हेतु <strong>Google AdSense</strong> का उपयोग करती है। हमारी वेबसाइट पर दो प्रकार की कुकीज़ प्रयुक्त होती हैं: (क) <strong>आवश्यक कार्यात्मक स्टोरेज (Essential Storage)</strong> जैसे भाषा वरीयता और आपकी कुकी सहमति स्थिति सहेजना, तथा (ख) <strong>विज्ञापन एवं विश्लेषण कुकीज़ (Advertising Cookies)</strong>। गूगल एक तृतीय-पक्ष विक्रेता (Third-Party Vendor) के रूप में हमारी वेबसाइट पर विज्ञापन दिखाने के लिए कुकीज़ का उपयोग करता है:
+                हमारी वेबसाइट बेहतर उपयोगकर्ता अनुभव के लिए केवल <strong>आवश्यक कार्यात्मक स्टोरेज (Essential Cookies &amp; Local Storage)</strong> का उपयोग करती है, जैसे भाषा वरीयता (Hindi/English), लॉगिन सत्र और आपकी कुकी सहमति स्थिति सहेजना। वर्तमान में इस वेबसाइट पर कोई तृतीय-पक्ष विज्ञापन ट्रैकिंग कुकी सक्रिय नहीं है।
               </p>
-              <ul className="list-disc list-inside space-y-1.5 pl-2 text-slate-600 text-xs sm:text-sm">
-                <li>गूगल और उसके प्रमाणित विज्ञापन साझेदार कुकीज़ की सहायता से हमारी वेबसाइट तथा इंटरनेट की अन्य साइटों पर आपके पिछले विज़िट के आधार पर प्रासंगिक विज्ञापन प्रदर्शित कर सकते हैं।</li>
-                <li>गूगल विज्ञापनों में डेटा व कुकीज़ के उपयोग की विस्तृत नीति <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener noreferrer" className="text-blue-700 font-bold hover:underline">Google Advertising Privacy & Terms</a> पर पढ़ी जा सकती है।</li>
-                <li>उपयोगकर्ता वैयक्तिकृत विज्ञापनों (Personalized Ads) से बाहर निकलने के लिए <a href="https://www.google.com/settings/ads" target="_blank" rel="noopener noreferrer" className="text-blue-700 font-bold hover:underline">Google Ads Settings</a> पर जाकर विज्ञापन प्राथमिकताओं को बंद कर सकते हैं।</li>
-                <li>वैकल्पिक रूप से, आप <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener noreferrer" className="text-blue-700 font-bold hover:underline">aboutads.info</a> पर जाकर अथवा नीचे फुटर में स्थित <strong>&ldquo;कुकी प्राथमिकताएं (Cookies)&rdquo;</strong> बटन से अपनी सहमति बदल सकते हैं।</li>
-              </ul>
+              <p>
+                आप नीचे फुटर में स्थित <strong>&ldquo;कुकी प्राथमिकताएं (Cookies)&rdquo;</strong> बटन अथवा अपने ब्राउज़र सेटिंग्स के माध्यम से कभी भी कुकी प्राथमिकताएं बदल सकते हैं।
+              </p>
 
               <h2 className="text-base sm:text-lg font-bold text-slate-900">
                 3. वेब एनालिटिक्स एवं सर्वर लॉग्स
@@ -667,7 +664,7 @@ export const StaticPages: React.FC<StaticPageProps> = ({ type, onNavigate }) => 
                   विज्ञापन दिशानिर्देश (Advertise With Us)
                 </h1>
                 <p className="text-xs text-slate-500 font-medium">
-                  नैतिक विज्ञापन, कर्मचारी हित एवं Google AdSense मानक
+                  नैतिक विज्ञापन एवं कर्मचारी हित दिशानिर्देश
                 </p>
               </div>
             </div>
