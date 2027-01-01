@@ -2,13 +2,13 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://upcos.netlify.app/</loc>
-    <lastmod>2026-12-24</lastmod>
+    <lastmod>2027-01-01</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/news</loc>
-    <lastmod>2026-12-24</lastmod>
+    <lastmod>2027-01-01</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.95</priority>
   </url>
@@ -101,6 +101,18 @@
     <lastmod>2026-12-12</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.60</priority>
+  </url>
+  <url>
+    <loc>https://upcos.netlify.app/news/up-basic-shiksha-vibhag-lakhimpur-kheri-computer-operator-assistant-accountant-coordinator-block-quality-coordinator-vacancy-2027</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://upcos.netlify.app/news/up-basic-shiksha-vibhag-aligarh-district-coordinator-assistant-accountant-computer-operator-block-mis-vacancy-2027</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.95</priority>
   </url>
   <url>
     <loc>https://upcos.netlify.app/news/up-outsource-employee-new-salary-january-2027-hike-epf-minimum-wage</loc>
